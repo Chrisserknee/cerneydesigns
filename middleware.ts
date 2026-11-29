@@ -86,10 +86,14 @@ export default async function middleware(request: Request) {
     if (!selects && !spotlightPath) return next();
     // The new domain contains only Cerney Selects. Other site features stay on
     // chriscerney.org, including their private administration and payment APIs.
-    if (selects && !root && !crawlerFile && !spotlightPath && !selectsAdmin && !policyPath && url.pathname !== '/favicon.ico') {
+    const browserIcon = ['/favicon.ico', '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png'].includes(url.pathname);
+    if (selects && !root && !crawlerFile && !spotlightPath && !selectsAdmin && !policyPath && !browserIcon) {
         return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found — Cerney Selects</title><h1>Page not found</h1><p><a href="/">Explore Cerney Selects</a></p></html>', { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     }
-    if (selects && url.pathname === '/favicon.ico') return Response.redirect(new URL('/localspotlight/favicon.svg', url), 308);
+    if (selects && browserIcon) {
+        const icon = url.pathname === '/favicon.ico' ? 'favicon.ico' : 'apple-touch-icon.png';
+        return Response.redirect(new URL('/localspotlight/' + icon, url), 308);
+    }
     // Stripe authenticates this route using its signature over the raw body.
     if (url.pathname === '/api/spotlight-webhook') return next();
 
