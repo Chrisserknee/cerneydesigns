@@ -97,11 +97,12 @@
 
     function publicProfile(profile) {
         const source = profile && typeof profile === 'object' ? profile : {};
+        const dunnionPartnership = source.id === '44400b425cc8748c860f' && source.membershipBadge === 'featured-partner';
         return {
             id: string(source.id, 100),
             listingType: source.listingType === 'complimentary' ? 'complimentary' : 'paid',
-            membershipBadge: ['exclusive-construction', 'exclusive-specialty', 'featured-partner'].includes(source.membershipBadge) ? source.membershipBadge : '',
-            exclusiveSpecialty: string(source.exclusiveSpecialty, 80),
+            membershipBadge: dunnionPartnership ? 'exclusive-specialty' : ['exclusive-construction', 'exclusive-specialty', 'featured-partner'].includes(source.membershipBadge) ? source.membershipBadge : '',
+            exclusiveSpecialty: dunnionPartnership ? 'Personal Injury Firm' : string(source.exclusiveSpecialty, 80),
             businessName: string(source.businessName, 100), category: isPreview ? string(source.category, 100) : window.CerneySelectsCategories.display(string(source.category, 100)),
             city: string(source.city, 80), address: string(source.address, 200), description: string(source.description, 1000),
             website: string(source.website, 300), phone: string(source.phone, 40), logoUrl: string(source.logoUrl, 500), bannerUrl: string(source.bannerUrl, 500),
@@ -162,8 +163,7 @@
     }
 
     function partnerCardClass(profile) {
-        const dunnionPartnership = profile.id === '44400b425cc8748c860f' && profile.membershipBadge === 'featured-partner';
-        if (dunnionPartnership || profile.membershipBadge === 'exclusive-specialty' || profile.membershipBadge === 'exclusive-construction') return 'gold-partner-card';
+        if (profile.membershipBadge === 'exclusive-specialty' || profile.membershipBadge === 'exclusive-construction') return 'gold-partner-card';
         return 'featured-partner-card';
     }
 
@@ -314,7 +314,7 @@
             tile.classList.add('has-membership-badge');
             tile.classList.add(partnerCardClass(profile));
             tile.append(badge);
-            tile.setAttribute('aria-label', `View ${profile.businessName} details, ${profile.membershipBadge === 'exclusive-construction' ? 'Exclusive Construction Partner' : profile.membershipBadge === 'exclusive-specialty' ? 'Exclusive ' + profile.exclusiveSpecialty + ' Partner' : 'Featured Business Partner'}`);
+            tile.setAttribute('aria-label', `View ${profile.businessName} details, ${profile.membershipBadge === 'exclusive-construction' ? 'Exclusive Construction Partner' : profile.membershipBadge === 'exclusive-specialty' ? 'Exclusive ' + profile.exclusiveSpecialty : 'Featured Business Partner'}`);
         }
         tile.dataset.analyticsAction = 'business_open';
         tile.dataset.analyticsTarget = profile.businessName.toLowerCase().replace(/[^a-z0-9 ._&/-]/g, '').slice(0, 90);
