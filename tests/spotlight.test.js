@@ -155,7 +155,10 @@ test('member requests use canonical billing identity and never modify billing', 
     state.subscription.metadata.spotlight_paid_invoice = 'in_current';
     const calls = [];
     const service = createService(stripe, { ...settings, memberExtrasEnabled: true }, async (op, body) => { calls.push({ op, body }); return { requests: [] }; });
-    const result = await service.memberExtras(request({}, cookie()), { op: 'member-request', offer: 'mustache', requestId: crypto.randomUUID(), specialty: 'Plumber', area: 'Monterey', notes: '', consent: true, email: 'attacker@example.com', subscriptionId: 'sub_someoneElse', amount: 1 });
+    for (const offer of ['mustache', 'featured']) {
+        await assert.rejects(service.memberExtras(request({}, cookie()), { op: 'member-request', offer }), e => e.code === 'EXCLUSIVE_INQUIRY_REQUIRED');
+    }
+    const result = await service.memberExtras(request({}, cookie()), { op: 'member-request', offer: 'spotlight', requestId: crypto.randomUUID(), specialty: 'Plumber', area: 'Monterey', notes: '', consent: true, email: 'attacker@example.com', subscriptionId: 'sub_someoneElse', amount: 1 });
     assert.equal(result.canRequest, true);
     assert.equal(calls[0].body.subscriptionId, 'sub_business');
     assert.equal(calls[0].body.email, 'billing@example.com');

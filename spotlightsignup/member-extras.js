@@ -92,6 +92,9 @@
         current = data;
         section.replaceChildren(node('p', 'eyebrow', 'FOR MEMBERS'), node('h3', '', 'More ways to get noticed'), node('p', 'manage-description', 'Your Local Legend listing stays at $100/month. These optional services begin with a conversation and an agreed quote.'));
         if (!data.canRequest) section.append(node('p', 'member-extra-pending', 'You can request these options once your listing is approved and your membership is continuing.'));
+        const inquiry = node('a', 'text-button', 'Ask about a partnership');
+        inquiry.href = 'mailto:cerneymedia@gmail.com?subject=Cerney%20Selects%20partnership';
+        section.append(node('p', 'manage-description', 'Featured visibility is $250 total per month. Exclusive partnerships are $500 total per month for an agreed specialty, subject to availability and separate approval.'), inquiry);
         const grid = node('div', 'member-extras-grid');
         for (const offer of data.offers || []) {
             const card = node('article', 'member-extra-card');

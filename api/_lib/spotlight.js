@@ -317,12 +317,16 @@ function createService(stripe, settings = config(), moderation = callModeration)
         }
         if (operation === 'member-request') {
             if (!canRequest) throw new SpotlightError('Requests open after your listing is approved, while your membership is continuing.', 409, 'MEMBER_REVIEW_REQUIRED');
+            if (['featured', 'mustache'].includes(body.offer)) throw new SpotlightError('For a new exclusive partnership ($500/month), contact cerneymedia@gmail.com to confirm specialty availability.', 409, 'EXCLUSIVE_INQUIRY_REQUIRED');
             const customer = await stripe.customers.retrieve(id(sub.customer));
             if (customer.deleted || customer.livemode !== settings.live || !customer.email) throw new SpotlightError('Contact Chris to confirm your billing email.', 409, 'BILLING_EMAIL_REQUIRED');
             Object.assign(payload, { requestId: body.requestId, offer: body.offer, specialty: body.specialty, area: body.area, notes: body.notes, consent: body.consent === true, businessName: readProfile(sub.metadata)?.businessName, email: customer.email });
         }
         try {
             const result = await moderation(operation, payload);
+            // Keep legacy specialty quotes available to the members who requested them.
+            if (Array.isArray(result.offers)) result.offers = result.offers.filter(offer =>
+                !['featured', 'mustache'].includes(offer.id) || result.requests?.some(order => order.offer === offer.id));
             return { ...result, canRequest, purchasesEnabled: settings.memberBillingEnabled === true && result.purchasesEnabled === true };
         } catch (error) {
             if ([400, 403, 404, 409, 503].includes(error.status)) throw new SpotlightError(error.message, error.status, error.code);
