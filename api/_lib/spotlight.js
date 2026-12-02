@@ -16,6 +16,7 @@ const MARKER = 'local_spotlight_v1';
 const API_VERSION = '2026-08-26.dahlia';
 const COOKIE_NAME = '__Host-cc_spotlight';
 const COOKIE_SECONDS = 180 * 24 * 60 * 60;
+const exclusive = require('../../functions-spotlight/exclusive-membership');
 const PRICE = Object.freeze({ amount: 10000, currency: 'usd', interval: 'month' });
 const CATEGORIES = Object.freeze([
     'Food & Restaurants',
@@ -59,7 +60,7 @@ function config() {
     const enabled = moderationReady && process.env.SPOTLIGHT_ENABLED === 'true' && Boolean(secret && signingSecret.length >= 32 && /^price_[A-Za-z0-9]+$/.test(priceId) && webhookSecret && /^bpc_[A-Za-z0-9]+$/.test(portalConfigurationId) && siteUrl);
     const memberExtrasEnabled = moderationReady && process.env.SPOTLIGHT_MEMBER_EXTRAS_ENABLED === 'true';
     const memberBillingEnabled = memberExtrasEnabled && process.env.SPOTLIGHT_MEMBER_BILLING_ENABLED === 'true';
-    return { secret, signingSecret, priceId, featuredMembershipPriceId: String(process.env.SPOTLIGHT_FEATURED_MEMBERSHIP_PRICE_ID || ''), webhookSecret, portalConfigurationId, siteUrl, portalLoginUrl, enabled, moderationReady, memberExtrasEnabled, memberBillingEnabled, publicDirectory: process.env.CERNEYSELECTS_PUBLIC === 'true', live: /^(?:sk|rk)_live_/.test(secret) };
+    return { exclusivePriceId: /^(?:sk|rk)_live_/.test(secret) ? exclusive.LIVE_PRICE : process.env.SPOTLIGHT_EXCLUSIVE_PRICE_ID, secret, signingSecret, priceId, featuredMembershipPriceId: String(process.env.SPOTLIGHT_FEATURED_MEMBERSHIP_PRICE_ID || ''), webhookSecret, portalConfigurationId, siteUrl, portalLoginUrl, enabled, moderationReady, memberExtrasEnabled, memberBillingEnabled, publicDirectory: process.env.CERNEYSELECTS_PUBLIC === 'true', live: /^(?:sk|rk)_live_/.test(secret) };
 }
 
 function safeStripeUrl(value, hostname) {
@@ -317,7 +318,7 @@ function createService(stripe, settings = config(), moderation = callModeration)
         }
         if (operation === 'member-request') {
             if (!canRequest) throw new SpotlightError('Requests open after your listing is approved, while your membership is continuing.', 409, 'MEMBER_REVIEW_REQUIRED');
-            if (['featured', 'mustache'].includes(body.offer)) throw new SpotlightError('For a new exclusive partnership ($500/month), contact cerneymedia@gmail.com to confirm specialty availability.', 409, 'EXCLUSIVE_INQUIRY_REQUIRED');
+            if (['featured', 'mustache'].includes(body.offer)) throw new SpotlightError('For a new exclusive partnership ($1,000/month), contact cerneymedia@gmail.com to confirm specialty availability.', 409, 'EXCLUSIVE_INQUIRY_REQUIRED');
             const customer = await stripe.customers.retrieve(id(sub.customer));
             if (customer.deleted || customer.livemode !== settings.live || !customer.email) throw new SpotlightError('Contact Chris to confirm your billing email.', 409, 'BILLING_EMAIL_REQUIRED');
             Object.assign(payload, { requestId: body.requestId, offer: body.offer, specialty: body.specialty, area: body.area, notes: body.notes, consent: body.consent === true, businessName: readProfile(sub.metadata)?.businessName, email: customer.email });
@@ -354,7 +355,7 @@ function createService(stripe, settings = config(), moderation = callModeration)
         const members = subscriptions.filter((_, index) => states[index]);
         const listings = members.map(sub => {
             const badge = prepaidPartner(sub) ? 'featured-partner' : membershipBadge(sub, settings);
-            return { ...publicListing(sub), ...(badge ? { membershipBadge: badge } : {}) };
+            return { ...publicListing(sub), ...(badge ? { membershipBadge: badge } : {}), ...(badge === 'exclusive-specialty' ? { exclusiveSpecialty: sub.metadata.spotlight_specialty } : {}) };
         });
         if (settings.memberBillingEnabled) {
             for (let start = 0; start < members.length; start += 4) await Promise.all(members.slice(start, start + 4).map(async (sub, offset) => {
@@ -368,7 +369,7 @@ function createService(stripe, settings = config(), moderation = callModeration)
             }));
         }
         listings.push(...complimentaryListings(settings, validateProfile, listings));
-        return { listings: listings.sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.businessName.localeCompare(b.businessName)), checkoutEnabled: settings.enabled, featuredCheckoutEnabled: settings.enabled && /^price_[A-Za-z0-9]+$/.test(settings.featuredMembershipPriceId || ''), price: PRICE, portalLoginUrl: settings.portalLoginUrl };
+        return { listings: listings.sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || a.businessName.localeCompare(b.businessName)), checkoutEnabled: settings.enabled, featuredCheckoutEnabled: settings.enabled && /^price_[A-Za-z0-9]+$/.test(settings.featuredMembershipPriceId || ''), exclusiveSpecialties: settings.enabled && settings.exclusivePriceId ? exclusive.specialties.filter(name => !listings.some(row => (row.exclusiveSpecialty || row.featured?.specialty || '').toLowerCase() === name.toLowerCase())) : [], price: PRICE, portalLoginUrl: settings.portalLoginUrl };
     }
 
     async function checkout(request, response, body) {
@@ -376,12 +377,15 @@ function createService(stripe, settings = config(), moderation = callModeration)
         if (body.consent !== true) throw new SpotlightError('Agree to the monthly subscription terms before continuing.');
         if (typeof body.requestId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.requestId)) throw new SpotlightError('Refresh the page and try again.');
         const plan = body.plan === undefined ? 'standard' : body.plan;
-        if (!['standard', 'featured'].includes(plan)) throw new SpotlightError('Choose a valid membership plan.');
-        const selectedPriceId = plan === 'featured' ? settings.featuredMembershipPriceId : settings.priceId;
-        const amount = plan === 'featured' ? 25000 : 10000;
+        if (!['standard', 'featured', 'exclusive'].includes(plan)) throw new SpotlightError('Choose a valid membership plan.');
+        const specialty = plan === 'exclusive' ? body.specialty : '';
+        if (plan === 'exclusive' && !exclusive.specialties.includes(specialty)) throw new SpotlightError('Choose an available business specialty.');
+        const selectedPriceId = plan === 'exclusive' ? settings.exclusivePriceId : plan === 'featured' ? settings.featuredMembershipPriceId : settings.priceId;
+        const amount = plan === 'exclusive' ? 100000 : plan === 'featured' ? 25000 : 10000;
         if (!selectedPriceId) throw new SpotlightError('This plan is not available yet.', 503, 'INVALID_CONFIGURATION');
         const profile = validateProfile(body.profile, true);
-        const profileHash = crypto.createHash('sha256').update(JSON.stringify({ profile, plan })).digest('hex');
+        if (specialty && !(await directory()).exclusiveSpecialties.includes(specialty)) throw new SpotlightError('This specialty already has a partner.', 409, 'SPECIALTY_UNAVAILABLE');
+        const profileHash = crypto.createHash('sha256').update(JSON.stringify({ profile, plan, ...(specialty ? { specialty } : {}) })).digest('hex');
         const existing = await owner(request);
         if (existing?.subscription && !['canceled', 'incomplete_expired'].includes(existing.subscription.status)) throw new SpotlightError('You already have a Spotlight subscription. Manage your existing spot below.', 409, 'EXISTING_SUBSCRIPTION');
         if (existing?.session.status === 'open') {
@@ -398,7 +402,7 @@ function createService(stripe, settings = config(), moderation = callModeration)
         // while a completed/expired Checkout can never be resurrected for 24 hours.
         const previousSession = existing?.session.id || 'initial';
         const ownerKey = hmac(`checkout:${body.requestId.toLowerCase()}:${previousSession}:${plan}`, settings);
-        const metadata = { spotlight: MARKER, spotlight_plan: plan, spotlight_review_status: 'pending', owner_key: ownerKey, profile_hash: profileHash, ...profileMetadata(profile) };
+        const metadata = { spotlight: MARKER, spotlight_plan: plan, ...(specialty ? { spotlight_specialty: specialty } : {}), spotlight_review_status: 'pending', owner_key: ownerKey, profile_hash: profileHash, ...profileMetadata(profile) };
         const session = await stripe.checkout.sessions.create({
             mode: 'subscription', integration_identifier: 'spotlight_qcnrhwka',
             line_items: [{ price: selectedPriceId, quantity: 1 }],

@@ -263,14 +263,15 @@ test('live moderation validates live payments and rejects cross-mode objects and
     assert.throws(() => createProviders({ stripe: {}, settings: { live: true, stripeKey: 'rk_test_wrong' } }), { code: 'MODE_MISMATCH' });
 });
 
-function featuredFixture() {
- const f = fixture(); f.settings.featuredMembershipPriceId = 'price_featured';
- f.subscription.items.data[0].price.id = 'price_featured'; f.subscription.items.data[0].price.unit_amount = 25000;
+function featuredFixture(amount = 25000, priceId = 'price_featured') {
+ const f = fixture(); if (amount === 100000) f.settings.exclusivePriceId = priceId;
+ else f.settings.featuredMembershipPriceId = priceId;
+ f.subscription.items.data[0].price.id = priceId; f.subscription.items.data[0].price.unit_amount = amount;
  for (const invoice of [f.invoice, f.subscription.latest_invoice]) {
-  invoice.amount_paid = invoice.amount_due = invoice.total = invoice.lines.data[0].amount = 25000;
-  invoice.lines.data[0].pricing.price_details.price = 'price_featured';
+  invoice.amount_paid = invoice.amount_due = invoice.total = invoice.lines.data[0].amount = amount;
+  invoice.lines.data[0].pricing.price_details.price = priceId;
  }
- f.intent.amount = f.intent.amount_received = f.payment.amount_paid = f.charge.amount = f.charge.amount_captured = f.snapshot.paidAmount = 25000;
+ f.intent.amount = f.intent.amount_received = f.payment.amount_paid = f.charge.amount = f.charge.amount_captured = f.snapshot.paidAmount = amount;
  return f;
 }
 test('featured membership verifies $250, holds billing and approves the canonical paid listing', async () => {
@@ -297,4 +298,22 @@ test('featured metadata cannot grant a different price or bypass $250 payment ch
  await assert.rejects(f.providers.inspectInitial('sub_test'),{code:'PAYMENT_MISMATCH'});
  const g=featuredFixture(); g.snapshot.paidAmount=10000;
  await assert.rejects(g.providers.hold(g.snapshot),{code:'PAYMENT_MISMATCH'});
+});
+
+test('exclusive review verifies the specialty and $1,000 payment; decline refunds the full amount', async () => {
+    for (const decision of ['approve', 'decline']) {
+        const f = featuredFixture(100000, 'price_exclusive');
+        f.subscription.metadata.spotlight_specialty = 'Landscaping';
+        const snapshot = await f.providers.inspectInitial('sub_test');
+        assert.equal(snapshot.specialty, 'Landscaping');
+        assert.equal(snapshot.paidAmount, 100000);
+        await f.providers.hold(snapshot);
+        if (decision === 'approve') {
+            await f.providers.approve(snapshot);
+            assert.equal(f.subscription.metadata.spotlight_review_status, 'approved');
+        } else {
+            await f.providers.cancel(snapshot, 'Specialty unavailable');
+            assert.equal((await f.providers.refund(snapshot)).refundedAmount, 100000);
+        }
+    }
 });

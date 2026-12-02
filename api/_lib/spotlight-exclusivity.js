@@ -18,13 +18,13 @@ const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+
 
 function reviewPartnerships(application, listings) {
     const profile = application.business;
-    const candidate = ' ' + [profile.businessName, profile.description, profile.website, profile.category].map(normalize).join(' ') + ' ';
+    const candidate = ' ' + [profile.businessName, profile.description, profile.website, profile.category, application.specialty].map(normalize).join(' ') + ' ';
     const self = createHash('sha256').update('spotlight:' + application.applicationId).digest('hex').slice(0, 20);
     const partners = agreements.filter(p => p.id !== self).map(p => ({
         holder: p.holder, specialty: p.specialty, possibleMatch: p.terms.test(candidate),
     }));
     for (const listing of listings || []) {
-        const specialty = listing.featured?.specialty;
+        const specialty = listing.exclusiveSpecialty || listing.featured?.specialty;
         if (!specialty || listing.id === self) continue;
         if (partners.some(p => p.holder === listing.businessName && normalize(p.specialty) === normalize(specialty))) continue;
         partners.push({ holder: listing.businessName, specialty: specialty + ' (featured specialty)',

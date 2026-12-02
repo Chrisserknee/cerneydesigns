@@ -100,7 +100,8 @@
         return {
             id: string(source.id, 100),
             listingType: source.listingType === 'complimentary' ? 'complimentary' : 'paid',
-            membershipBadge: ['exclusive-construction', 'featured-partner'].includes(source.membershipBadge) ? source.membershipBadge : '',
+            membershipBadge: ['exclusive-construction', 'exclusive-specialty', 'featured-partner'].includes(source.membershipBadge) ? source.membershipBadge : '',
+            exclusiveSpecialty: string(source.exclusiveSpecialty, 80),
             businessName: string(source.businessName, 100), category: isPreview ? string(source.category, 100) : window.CerneySelectsCategories.display(string(source.category, 100)),
             city: string(source.city, 80), address: string(source.address, 200), description: string(source.description, 1000),
             website: string(source.website, 300), phone: string(source.phone, 40), logoUrl: string(source.logoUrl, 500), bannerUrl: string(source.bannerUrl, 500),
@@ -162,17 +163,17 @@
 
     function partnerCardClass(profile) {
         const dunnionPartnership = profile.id === '44400b425cc8748c860f' && profile.membershipBadge === 'featured-partner';
-        if (dunnionPartnership || profile.membershipBadge === 'exclusive-construction') return 'gold-partner-card';
+        if (dunnionPartnership || profile.membershipBadge === 'exclusive-specialty' || profile.membershipBadge === 'exclusive-construction') return 'gold-partner-card';
         return 'featured-partner-card';
     }
 
     function partnerBadge(profile) {
         if (!profile.membershipBadge) return null;
         const badge = node('span', 'membership-badge');
-        const exclusive = profile.membershipBadge === 'exclusive-construction';
+        const exclusive = ['exclusive-construction', 'exclusive-specialty'].includes(profile.membershipBadge);
         if (exclusive) badge.classList.add('membership-badge-exclusive');
         badge.append(node('span', 'membership-badge-eyebrow', exclusive ? 'Exclusive' : 'Featured'),
-            node('span', 'membership-badge-title', exclusive ? 'Construction Partner' : 'Business Partner'));
+            node('span', 'membership-badge-title', profile.membershipBadge === 'exclusive-specialty' ? profile.exclusiveSpecialty : exclusive ? 'Construction Partner' : 'Business Partner'));
         return badge;
     }
 
@@ -313,7 +314,7 @@
             tile.classList.add('has-membership-badge');
             tile.classList.add(partnerCardClass(profile));
             tile.append(badge);
-            tile.setAttribute('aria-label', `View ${profile.businessName} details, ${profile.membershipBadge === 'exclusive-construction' ? 'Exclusive Construction Partner' : 'Featured Business Partner'}`);
+            tile.setAttribute('aria-label', `View ${profile.businessName} details, ${profile.membershipBadge === 'exclusive-construction' ? 'Exclusive Construction Partner' : profile.membershipBadge === 'exclusive-specialty' ? 'Exclusive ' + profile.exclusiveSpecialty + ' Partner' : 'Featured Business Partner'}`);
         }
         tile.dataset.analyticsAction = 'business_open';
         tile.dataset.analyticsTarget = profile.businessName.toLowerCase().replace(/[^a-z0-9 ._&/-]/g, '').slice(0, 90);

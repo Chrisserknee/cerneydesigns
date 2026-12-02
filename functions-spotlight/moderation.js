@@ -10,7 +10,7 @@ function fail(message, status = 400, code = 'INVALID_REQUEST') { throw Object.as
 function attention(message, code = 'NEEDS_ATTENTION') { return Object.assign(new Error(message), { status: 409, code }); }
 function idValid(value) { return /^sub_[A-Za-z0-9]+$/.test(value || ''); }
 
-function createModeration({ store, providers, settings, banners, now = Date.now }) {
+function createModeration({ store, slots, providers, settings, banners, now = Date.now }) {
     const tokenSecret = String(settings.reviewSecret || '');
     if (tokenSecret.length < 32) fail('Review signing secret is not configured.', 503, 'RETRY_LATER');
     const leaseMs = Math.max(30000, Math.min(settings.leaseMs || 120000, 300000));
@@ -35,7 +35,7 @@ function createModeration({ store, providers, settings, banners, now = Date.now 
         return record;
     }
     function response(record) {
-        return { applicationId: record.id, business: record.snapshot.profile, banner: record.banner || { status: 'none' }, bannerIncluded: Boolean(record.decision?.bannerUrl), customerEmail: record.snapshot.customerEmail, paidAmount: record.snapshot.paidAmount, currency: record.snapshot.currency, status: record.status, reviewDueAt: record.reviewDueAt, reason: record.reason || '', refundStatus: record.refund?.status || 'not_requested', refundNeedsAttention: Boolean(record.refund?.requiresAction || record.refund?.manualRequired), decisionAllowed: !record.decision && record.status !== 'needs_attention', decision: record.decision?.value || null };
+        return { applicationId: record.id, specialtyConflict: record.specialtyConflict === true, specialty: record.snapshot.specialty || '', business: record.snapshot.profile, banner: record.banner || { status: 'none' }, bannerIncluded: Boolean(record.decision?.bannerUrl), customerEmail: record.snapshot.customerEmail, paidAmount: record.snapshot.paidAmount, currency: record.snapshot.currency, status: record.status, reviewDueAt: record.reviewDueAt, reason: record.reason || '', refundStatus: record.refund?.status || 'not_requested', refundNeedsAttention: Boolean(record.refund?.requiresAction || record.refund?.manualRequired), decisionAllowed: !record.decision && record.status !== 'needs_attention', decision: record.decision?.value || null };
     }
     async function change(applicationId, fn) {
         for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -133,6 +133,18 @@ function createModeration({ store, providers, settings, banners, now = Date.now 
                 if (!record.effects.held && !record.effects.approved) { await providers.hold(record.snapshot); if (!await checkpoint((current) => { current.effects.held = true; })) return store.read(applicationId); }
                 record = await owned(); if (!record) return store.read(applicationId);
                 if (!record.effects.approved) {
+                    if (record.snapshot.specialty && !await require('./exclusive-membership').claimSpecialty(slots, record.snapshot, providers.subscriptionEnded)) {
+                        await checkpoint(current => {
+                            current.specialtyConflict = true;
+                            current.decision = null;
+                            current.status = 'pending';
+                            current.work.state = 'queued';
+                            current.work.nextAttemptAt = current.reviewDueAt;
+                            current.work.leaseUntil = 0;
+                            current.work.leaseOwner = '';
+                        });
+                        return store.read(applicationId);
+                    }
                     await providers.approve(record.snapshot, record.decision.bannerUrl || '');
                     if (!await checkpoint((current) => { current.effects.approved = true; current.status = 'approved'; })) return store.read(applicationId);
                 }
@@ -183,7 +195,7 @@ function createModeration({ store, providers, settings, banners, now = Date.now 
             // Unpaid/canceled/foreign events without an existing application are
             // acknowledged, never converted into new paid applications.
             if (!snapshot) return { ignored: true, reviewStatus: 'not_applicable' };
-            if (snapshot.subscriptionId !== subscriptionId || ![10000, 25000].includes(snapshot.paidAmount) || snapshot.currency !== 'usd' || snapshot.profileHash !== profileHash(snapshot.profile)) fail('Payment does not match the application.', 409, 'PAYMENT_MISMATCH');
+            if (snapshot.subscriptionId !== subscriptionId || (![10000, 25000, 100000].includes(snapshot.paidAmount) || (snapshot.paidAmount === 100000 && !require('./exclusive-membership').specialties.includes(snapshot.specialty))) || snapshot.currency !== 'usd' || snapshot.profileHash !== profileHash(snapshot.profile)) fail('Payment does not match the application.', 409, 'PAYMENT_MISMATCH');
             const timestamp = now();
             const paidAt = Number.isSafeInteger(snapshot.paidAt) && snapshot.paidAt > 0 && snapshot.paidAt <= timestamp ? snapshot.paidAt : timestamp;
             const fresh = { id: subscriptionId, revision: 1, snapshot, createdAt: timestamp, updatedAt: timestamp, status: 'pending', decision: null, reason: '', reviewDueAt: reviewDeadline(paidAt), reviewPolicy: REVIEW_POLICY, tokenNonce: crypto.randomBytes(24).toString('base64url'), tokenExpiresAt: timestamp + tokenTtl, effects: { held: false, approved: false, canceled: false }, refund: { status: 'not_requested', refundedAmount: 0 }, emails: {}, work: { state: 'queued', nextAttemptAt: timestamp, leaseUntil: 0, leaseOwner: '', attempts: 0 } };

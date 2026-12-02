@@ -724,3 +724,31 @@ test('featured billing requires its configured price and canonical $250 invoice;
  inv.amount_paid=10000;assert.equal(validPaidSubscription(sub,cfg),false);
  const standard=subscription();standard.metadata.spotlight_plan='featured';assert.equal(membershipBadge(standard,cfg),'');
 });
+
+test('exclusive checkout binds the approved specialty and canonical monthly price', async () => {
+    const { stripe, state } = mockStripe();
+    const cfg = { exclusivePriceId: 'price_exclusive' };
+    state.price = { ...price(), id: cfg.exclusivePriceId, unit_amount: 100000 };
+    const body = { op: 'checkout', plan: 'exclusive', specialty: 'Criminal defense', profile, consent: true, requestId: crypto.randomUUID() };
+    const result = await post(stripe, body, '', cfg);
+    assert.equal(result.statusCode, 200);
+    const params = state.checkouts[0].params;
+    assert.equal(params.subscription_data.metadata.spotlight_specialty, 'Criminal defense');
+    assert.deepEqual(params.line_items, [{ price: cfg.exclusivePriceId, quantity: 1 }]);
+    assert.equal((await post(stripe, { ...body, specialty: 'Personal injury law' }, '', cfg)).statusCode, 400);
+    assert.equal((await post(stripe, { ...body, specialty: 'Professional Services' }, '', cfg)).statusCode, 400);
+});
+
+test('only one applicant holds a specialty, including racing approvals and retries', async () => {
+    const { claimSpecialty } = require('../functions-spotlight/exclusive-membership');
+    let record;
+    const slots = {
+        async create(id, value) { if (record) return false; record = value; return true; },
+        async read() { return record; },
+        async compareAndSwap(id, rev, value) { if (rev !== record.revision) return false; record = value; return true; },
+    };
+    const claim = (id, ended = false) => claimSpecialty(slots, { subscriptionId: id, specialty: 'Landscaping' }, async () => ended);
+    assert.deepEqual(await Promise.all([claim('sub_first'), claim('sub_second')]), [true, false]);
+    assert.equal(await claim('sub_first'), true);
+    assert.equal(await claim('sub_second', true), true);
+});

@@ -63,3 +63,16 @@ test('Dunnion and Hare trade first and third, with an unrestricted turn every th
     }
     assert.equal(normalLeads.size, rows.length);
 });
+
+test('each new paid exclusive partner rotates through priority days', () => {
+    const partners = ['A', 'B', 'C', 'D'].map(id => ({ id, businessName: id, membershipBadge: 'exclusive-specialty' }));
+    const leaders = new Set();
+    for (let i = 0; i < 18; i++) {
+        const date = new Date(Date.UTC(2026, 11, i + 1, 20));
+        if (dayNumber(date) % 3 === 2) continue;
+        const first = order([...businesses, ...partners], date)[0];
+        assert.equal(first.membershipBadge, 'exclusive-specialty');
+        leaders.add(first.id);
+    }
+    assert.equal(leaders.size, partners.length);
+});

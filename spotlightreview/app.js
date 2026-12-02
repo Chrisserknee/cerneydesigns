@@ -52,7 +52,7 @@
             commercial.append(title, summary, terms, invoice);
         }
 
-        $('businessCategory').textContent = text(profile.category);
+        $('businessCategory').textContent = text(profile.category) + (data.specialty ? ' · Requested exclusive specialty: ' + data.specialty : '');
         $('businessCity').textContent = text(profile.city);
         $('businessDescription').textContent = text(profile.description);
         $('customerEmail').textContent = text(data.customerEmail);
@@ -118,7 +118,7 @@
         else if (['declining', 'declined'].includes(data.status)) summary = `Decline saved. ${data.refundStatus === 'succeeded' ? 'The full initial-payment refund has been issued and future billing is canceled. Your reason is included in the applicant’s email.' : data.refundNeedsAttention ? 'The refund needs your attention in Stripe. Check the owner notification email for instructions. Future billing is canceled; the applicant’s refund confirmation waits for Stripe to confirm success.' : 'Cancellation and the full initial-payment refund are being processed. We send the refund confirmation once Stripe confirms it succeeded.'}${data.reason ? `\n\nYour reason: ${data.reason}` : ''}`;
         else if (data.status === 'needs_attention') summary = 'Automatic processing has stopped for this application. A listing or payment change may already have completed. Check the recorded decision, the directory, and Stripe before taking further action. Do not issue a separate refund without checking the existing payment.';
         $('decisionSummary').textContent = summary; $('decisionSummary').hidden = !summary;
-        notice(data.decisionAllowed ? 'Payment received. The business is hidden until you approve it.' : 'Your latest review status is shown below.');
+        notice(data.specialtyConflict && data.status === 'pending' ? 'That specialty already has a partner. Decline this application to issue the full refund.' : data.decisionAllowed ? 'Payment received. The business is hidden until you approve it.' : 'Your latest review status is shown below.');
         clearTimeout(refreshTimer);
         if (['approving', 'declining'].includes(data.status)) refreshTimer = setTimeout(load, 10000);
     }

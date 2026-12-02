@@ -12,6 +12,7 @@ function customPlan(sub, settings) {
 function billingTerms(sub, settings) {
   const plan = customPlan(sub, settings);
   if (plan) return {priceId:plan.price,amount:plan.amount};
+  if (settings.exclusivePriceId && id(sub?.items?.data?.[0]?.price) === settings.exclusivePriceId) return {priceId:settings.exclusivePriceId,amount:100000};
   if (settings.featuredMembershipPriceId && id(sub?.items?.data?.[0]?.price) === settings.featuredMembershipPriceId) return {priceId:settings.featuredMembershipPriceId,amount:25000};
   return {priceId:settings.priceId,amount:10000};
 }

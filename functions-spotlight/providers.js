@@ -56,6 +56,7 @@ function createProviders({ stripe, settings, fetchImpl = globalThis.fetch }) {
     const getSubscription = (subscriptionId) => stripe.subscriptions.retrieve(subscriptionId, { expand: ['latest_invoice'] });
     function terms(subscription) {
         const priceId = subscription.items?.data?.[0]?.price?.id;
+        if (settings.exclusivePriceId && priceId === settings.exclusivePriceId) return { priceId, amount: 100000 };
         if (priceId === settings.priceId) return { priceId, amount: 10000 };
         if (settings.featuredMembershipPriceId && priceId === settings.featuredMembershipPriceId) return { priceId, amount: 25000 };
         throw error('Unknown membership price.', 409, 'PAYMENT_MISMATCH');
@@ -112,11 +113,12 @@ function createProviders({ stripe, settings, fetchImpl = globalThis.fetch }) {
         if (customer.deleted || customer.livemode !== live || !ADDRESS.test(customer.email || '') || customer.email.length > 254) throw error('Applicant email is unavailable.', 409, 'EMAIL_REQUIRED');
         if ((await refunds(intent.id)).some((refund) => !['failed', 'canceled'].includes(refund.status))) throw error('Initial payment has already been refunded.', 409, 'PAYMENT_REFUNDED');
         const profile = profileFrom(subscription.metadata);
-        return { subscriptionId: subscription.id, customerId: customer.id, initialInvoiceId: invoice.id, paymentIntentId: intent.id, profile, profileHash: profileHash(profile), customerEmail: customer.email, paidAmount: amount, currency: 'usd', paidAt: (invoice.status_transitions?.paid_at || invoice.created) * 1000, periodEnd: subscription.items.data[0].current_period_end * 1000 };
+        return { ...(amount === 100000 ? { specialty: subscription.metadata.spotlight_specialty } : {}), subscriptionId: subscription.id, customerId: customer.id, initialInvoiceId: invoice.id, paymentIntentId: intent.id, profile, profileHash: profileHash(profile), customerEmail: customer.email, paidAmount: amount, currency: 'usd', paidAt: (invoice.status_transitions?.paid_at || invoice.created) * 1000, periodEnd: subscription.items.data[0].current_period_end * 1000 };
     }
     async function checked(snapshot) {
         const subscription = await getSubscription(snapshot.subscriptionId);
         validateSubscription(subscription);
+        if (snapshot.specialty && subscription.metadata.spotlight_specialty !== snapshot.specialty) throw error('Exclusive specialty changed.', 409, 'PROFILE_CHANGED');
         if (id(subscription.customer) !== snapshot.customerId || terms(subscription).amount !== snapshot.paidAmount) throw error('Application customer changed.', 409, 'PAYMENT_MISMATCH');
         return subscription;
     }
@@ -209,6 +211,6 @@ function createProviders({ stripe, settings, fetchImpl = globalThis.fetch }) {
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(data?.id || '')) throw error('Email provider receipt unavailable.');
         return { id: data.id };
     }
-    return { inspectInitial, hold, approve, cancel, refund, emailReady, sendEmail, emailIdempotencyWindowMs: 23 * 3600000 };
+    return { subscriptionEnded: async sub => ['canceled', 'incomplete_expired'].includes((await getSubscription(sub)).status), inspectInitial, hold, approve, cancel, refund, emailReady, sendEmail, emailIdempotencyWindowMs: 23 * 3600000 };
 }
 module.exports = { createProviders, profileHash, profileFrom, MARKER };

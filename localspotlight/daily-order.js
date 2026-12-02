@@ -27,7 +27,7 @@
             a.businessName.localeCompare(b.businessName, 'en', { sensitivity: 'base' })
             || String(a.id || a.website || '').localeCompare(String(b.id || b.website || ''), 'en'));
         const day = dayNumber(date);
-        const partners = sorted.filter(row => partnerIds.has(row.id) && row.membershipBadge);
+        const partners = sorted.filter(row => row.membershipBadge === 'exclusive-specialty' || (partnerIds.has(row.id) && row.membershipBadge));
         if (!partners.length || partners.length === sorted.length) return rotate(sorted, day);
 
         const cycleDay = ((day % 3) + 3) % 3;
@@ -35,7 +35,7 @@
         if (cycleDay === 2) return rotate(sorted, Math.floor(day / 3));
 
         const others = rotate(sorted.filter(row => !partners.includes(row)), day);
-        const [lead, ...remainingPartners] = rotate(partners, cycleDay);
+        const [lead, ...remainingPartners] = rotate(partners, 2 * Math.floor(day / 3) + cycleDay);
         return [lead, others[0], ...remainingPartners, ...others.slice(1)];
     }
     return Object.freeze({ dayNumber, order });

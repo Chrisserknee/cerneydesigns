@@ -28,7 +28,7 @@ const liveSecrets = [liveReview, liveStripe, resendKey];
 
 function liveSettings() {
     return {
-        live: true, stripeKey: liveStripe.value(), priceId: livePrice.value(), featuredMembershipPriceId: featuredMembershipPrice.value(),
+        live: true, exclusivePriceId: require('./_shared/exclusive-membership').LIVE_PRICE, stripeKey: liveStripe.value(), priceId: livePrice.value(), featuredMembershipPriceId: featuredMembershipPrice.value(),
         siteUrl: 'https://cerneyselects.com', reviewSecret: liveReview.value(),
         resendKey: resendKey.value(), emailEnabled: liveEmail.value(),
         ownerEmail: 'cerneymedia@gmail.com', billingEnabled: liveBilling.value(),
@@ -41,7 +41,8 @@ function liveModeration() {
     const { createProviders } = require('./_shared/providers');
     const { createWebsiteBanners } = require('./_shared/website-banners');
     const banners = createWebsiteBanners({ bucket: getStorage().bucket('tip-line-8c2d7.firebasestorage.app'), live: true });
-    return createModeration({ store, settings, banners, providers: createProviders({ settings }) });
+    const slots = createStore({ bucket: getStorage().bucket('tip-line-8c2d7.firebasestorage.app'), prefix: '_spotlight/v1/live/member-slots/' });
+    return createModeration({ slots, store, settings, banners, providers: createProviders({ settings }) });
 }
 function liveMemberExtras() {
     const settings = { ...liveSettings(), featuredPriceId: featuredPrice.value(), mustachePriceId: mustachePrice.value(), setupPriceId: setupPrice.value() };

@@ -11,7 +11,8 @@ firebase.json
 storage.rules
 firebase-debug.log
 
-functions-spotlight/
+functions-spotlight/*
+!functions-spotlight/exclusive-membership.js
 firebase.spotlight.json
 **/*.test.mjs
 functions-selects/
