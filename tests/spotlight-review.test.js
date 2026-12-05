@@ -73,13 +73,13 @@ test('authenticated listing review returns advisory specialty matches and all re
     await handler(request({ op: 'review', token }), r);
     assert.equal(r.body.decisionAllowed, true);
     assert.deepEqual(r.body.exclusivity.partners.filter(p => p.possibleMatch).map(p => p.holder),
-        ['Hare Construction Inc.', 'Plumbing Member']);
-    assert.equal(r.body.exclusivity.partners.length, 3);
+        ['Plumbing Member']);
+    assert.equal(r.body.exclusivity.partners.length, 2);
     result.business.description = 'Advice from an auto accident attorney';
     assert.deepEqual(reviewPartnerships(result, []).partners.filter(p => p.possibleMatch).map(p => p.holder), ['Dunnion Law']);
     result.business.description = 'Real estate and mortgage lending services';
     assert.equal(reviewPartnerships(result, []).partners.some(p => p.possibleMatch), false);
     assert.equal(reviewPartnerships(result, undefined).incomplete, true);
     const selfId = crypto.createHash('sha256').update('spotlight:sub_test').digest('hex').slice(0, 20);
-    assert.equal(reviewPartnerships(result, [{ ...listings[1], id: selfId }]).partners.length, 2);
+    assert.equal(reviewPartnerships(result, [{ ...listings[1], id: selfId }]).partners.length, 1);
 });

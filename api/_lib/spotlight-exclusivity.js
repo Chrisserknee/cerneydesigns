@@ -9,10 +9,6 @@ const agreements = [
         id: '44400b425cc8748c860f', holder: 'Dunnion Law', specialty: 'Personal injury law',
         terms: /\b(personal injur\w*|injury (law\w*|attorney\w*|claim\w*)|accident (law\w*|attorney\w*)|wrongful death|law firm|law offices?|attorneys?|lawyers?)\b/,
     },
-    {
-        id: 'b9be0d16321a03694019', holder: 'Hare Construction Inc.', specialty: 'Construction',
-        terms: /\b(construction|contractors?|contracting|homebuilders?|builders?|custom homes?|design build|remodel\w*|renovat\w*|general building)\b/,
-    },
 ];
 const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
