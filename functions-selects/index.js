@@ -68,3 +68,11 @@ exports.cerneySelectsLogoApi = onRequest({
     getSecret: () => liveProxy.value(),
     makeLogos: () => createLogoService({ bucket: getStorage().bucket('tip-line-8c2d7.firebasestorage.app'), live: true }),
 }));
+
+exports.syncCerneySelectsMembershipTracker = onSchedule({
+    region: 'us-west1', schedule: '17 * * * *', timeZone: 'Etc/UTC',
+    memory: '256MiB', timeoutSeconds: 180, maxInstances: 1, concurrency: 1,
+    retryCount: 2, minBackoffSeconds: 120, secrets: [liveStripe],
+}, async () => {
+    await require('./tracker-sync').sync(liveStripe.value(), getStorage().bucket('tip-line-8c2d7.firebasestorage.app'));
+});
