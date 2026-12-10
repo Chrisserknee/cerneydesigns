@@ -9,13 +9,15 @@ const live = { live: true, publicDirectory: true };
 test('explicitly approved complimentary listing publishes without billing calls or private metadata', async () => {
     const forbiddenBilling = new Proxy({}, { get() { throw new Error('Complimentary spot must not call Stripe'); } });
     const directory = await createService(forbiddenBilling, live).directory();
-    assert.equal(directory.listings.length, 1);
-    const listing = directory.listings[0];
+    assert.deepEqual(directory.listings.map(({ id }) => id).sort(), approved.map(({ id }) => id).sort());
+    const listing = directory.listings.find(({ id }) => id === 'complimentary-underground-forrest');
     assert.equal(listing.businessName, 'The Underground Forrest');
     assert.equal(listing.website, 'https://theundergroundforrest.square.site/');
     assert.equal(listing.instagramUrl, 'https://www.instagram.com/theundergroundforrest_/');
     assert.equal(listing.phone, '');
-    for (const field of ['approvalNote', 'billing', 'approvedAt', 'status', 'email', 'membershipBadge']) assert.equal(listing[field], undefined);
+    for (const profile of directory.listings) {
+        for (const field of ['approvalNote', 'billing', 'approvedAt', 'status', 'email', 'membershipBadge']) assert.equal(profile[field], undefined);
+    }
 });
 
 test('complimentary records require explicit approval, active visibility and production launch', () => {
@@ -29,8 +31,11 @@ test('complimentary records require explicit approval, active visibility and pro
 });
 
 test('a later paid listing for the same business replaces the complimentary entry without duplication', () => {
-    for (const paid of [{ website: approved[0].profile.website }, { instagramUrl: approved[0].profile.instagramUrl }]) {
-        assert.deepEqual(complimentaryListings(live, validateProfile, [paid]), []);
+    for (const { id, profile } of approved) {
+        for (const paid of [{ website: profile.website }, { instagramUrl: profile.instagramUrl }]) {
+            const ids = complimentaryListings(live, validateProfile, [paid]).map(listing => listing.id);
+            assert.deepEqual(ids, approved.map(record => record.id).filter(other => other !== id));
+        }
     }
-    assert.equal(complimentaryListings(live, validateProfile, [{ website: 'https://other.example/' }]).length, 1);
+    assert.equal(complimentaryListings(live, validateProfile, [{ website: 'https://other.example/' }]).length, approved.length);
 });

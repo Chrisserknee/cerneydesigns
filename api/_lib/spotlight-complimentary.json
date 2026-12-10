@@ -18,5 +18,24 @@
       "phone": "",
       "logoUrl": "https://cerneyselects.com/localspotlight/logos/underground-forrest.webp"
     }
+  },
+  {
+    "id": "complimentary-peninsula-construction",
+    "status": "approved",
+    "hidden": false,
+    "billing": "complimentary",
+    "approvedAt": "2026-12-10",
+    "approvalNote": "Chris approved a free listing after verification of active CSLB license 1146565. No subscription or invoice.",
+    "bannerUrl": "/localspotlight/banners/peninsula-construction.webp",
+    "profile": {
+      "businessName": "Peninsula Construction Inc.",
+      "category": "Professional Services",
+      "city": "Seaside",
+      "description": "Seaside-based contractor serving the Monterey Peninsula. Services include structural concrete, foundations, retaining walls, new construction and remodeling for homes and businesses. California contractor license #1146565.",
+      "website": "https://peninsulaconstructioninc.com/",
+      "instagramUrl": "https://www.instagram.com/peninsula_construction.inc/",
+      "phone": "831-521-7369",
+      "logoUrl": "https://cerneyselects.com/localspotlight/logos/peninsula-construction.webp"
+    }
   }
 ]
