@@ -253,7 +253,7 @@
     }
     function openBusiness(profile, index) {
         byId('businessDialogTitle').textContent = profile.businessName;
-        if (byId('businessListingType')) byId('businessListingType').textContent = profile.listingType === 'complimentary' ? 'Complimentary business listing' : 'Paid business listing';
+        if (byId('businessListingType')) byId('businessListingType').textContent = profile.listingType === 'complimentary' ? 'Business listing' : 'Paid business listing';
         byId('businessDialogContent').replaceChildren(businessCard(profile, index));
         businessDialog.showModal();
         businessDialog.scrollTop = 0;
