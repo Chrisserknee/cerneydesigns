@@ -105,21 +105,142 @@
             ${terms}
             <p class="cm-fine">One organization is featured each month. Paid partnerships have no influence over Chris Cerney’s independent reporting. Donations go directly through each organization’s website.</p>`;
     }
+    function eventInfo(event) {
+        const day = new Date(event.date + 'T' + event.time + ':00Z');
+        const format = (opts) => day.toLocaleString('en-US', { ...opts, timeZone: 'UTC' });
+        return {
+            day: day.getUTCDate(),
+            month: format({ month: 'short' }),
+            weekday: format({ weekday: 'long' }),
+            date: format({ month: 'long', day: 'numeric', year: 'numeric' }),
+            time: format({ hour: 'numeric', minute: '2-digit' }),
+        };
+    }
+    const locationIcon = 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0';
+    const timeIcon = 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2';
+    function eventArt(event, first = false) {
+        const info = eventInfo(event);
+        return `<div class="ev-art">
+          ${event.photo ? `<img src="${esc(event.photo)}" referrerpolicy="no-referrer" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'}>` : ''}
+          <time datetime="${event.date}"><span>${info.month}</span>${info.day}</time></div>`;
+    }
+    function eventDetails(event, idx, featured = false) {
+        const info = eventInfo(event);
+        return `<div class="ev-info">
+        <small>${featured ? (event.date === data.today ? 'Today' : 'Up next') : 'Community event'}</small>
+        <h2>${esc(event.name)}</h2>
+        <div class="ev-facts">
+        <div>${lineIcon(timeIcon)}<span>${info.weekday}, ${info.date} · ${info.time} PT</span></div>
+        <div>${lineIcon(locationIcon)}<span>${esc(event.place)}</span></div>
+        </div>
+        <p>${esc(event.summary)}</p>
+        <div class="ev-links">
+            <a class="cm-button ev-solid" href="${esc(event.website)}" target="_blank" rel="noopener noreferrer">Event details ↗</a>
+            <button class="cm-button ev-save" type="button" data-save-event="${idx}">${lineIcon(icons[2])} Add to calendar</button>
+        </div></div>`;
+    }
+    function eventGrid(key) {
+        const list = section.querySelector('.ev-grid');
+        section
+            .querySelectorAll('[data-event-filter]')
+            .forEach((b) => b.setAttribute('aria-pressed', b.dataset.eventFilter === key ? 'true' : 'false'));
+        list.innerHTML = data.events
+            .map((e, i) => {
+                if (!i || (key !== 'all' && !e.date.startsWith(key))) return '';
+                const info = eventInfo(e);
+                return `<button type="button" class="ev-mini" data-show-event="${i}">
+            ${eventArt(e)}
+            <div class="ev-mini-body">
+                <small>${info.weekday} · ${info.time}</small>
+                <h3>${esc(e.name)} <span aria-hidden="true">↗</span></h3>
+                <div>${lineIcon(locationIcon)}${esc(e.place)}</div>
+            </div></button>`;
+            })
+            .join('');
+    }
     function events() {
-        section.innerHTML = `<header><h1>Community Events</h1><p>Find local gatherings and fundraisers in Monterey County.</p></header>
-            ${
-                data.events
-                    .map((e) => {
-                        const d = new Date(e.date + 'T' + e.time + ':00Z');
-                        const format = (options) => d.toLocaleString('en-US', { ...options, timeZone: 'UTC' });
-                        return `<article class="cm-event"><time>${format({ month: 'short' })}<strong>${d.getUTCDate()}</strong></time>
-                <div><small>${format({ weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })} · ${format({ hour: 'numeric', minute: '2-digit' })} PT</small>
-                <h2>${esc(e.name)}</h2><b>${esc(e.place)}</b><p>${esc(e.summary)}</p>${outbound(e.website, 'Event details')}</div></article>`;
-                    })
-                    .join('') || '<p class="cm-invite">No upcoming events yet. Check back soon.</p>'
+        const first = data.events[0];
+        const months = [...new Set(data.events.slice(1).map((e) => e.date.slice(0, 7)))];
+        const filters =
+            months.length > 1
+                ? `<div class="ev-filters" role="group" aria-label="Filter more events by month">
+        <button data-event-filter="all">All dates</button>${months.map((m) => `<button data-event-filter="${m}">${month(m).split(' ')[0]}${months.some((other) => other !== m && other.slice(5) === m.slice(5)) ? ' ' + m.slice(0, 4) : ''}</button>`).join('')}</div>`
+                : '';
+        section.innerHTML = `<header class="ev-hero">
+            <div><h1>Community Events</h1><p>Markets, live music and ways to give back across Monterey County.</p></div>
+            <button class="cm-button ev-submit" data-apply="event">${lineIcon('M12 5v14M5 12h14')} Submit an event</button>
+        </header>
+        ${first ? `<article class="cm-event ev-ticket">${eventArt(first, true)}${eventDetails(first, 0, true)}</article>` : `<div class="ev-empty">${lineIcon(icons[2])}<h2>No upcoming events yet</h2><p>Hosting something local? Submit your event for review.</p></div>`}
+        ${months.length ? `<div class="ev-head"><h2>More events</h2>${filters}</div><div class="ev-grid" aria-live="polite"></div>` : ''}
+        <div class="ev-note">${lineIcon(icons[2])}<p>All times are Pacific. Check the organizer’s event page for updates before you go.</p></div>`;
+        if (months.length) eventGrid('all');
+    }
+    function showEvent(idx) {
+        const e = data.events[idx];
+        dialog.classList.add('ev-dialog');
+        dialog.setAttribute('aria-label', e.name);
+        dialog.innerHTML = `${eventArt(e, true)}${eventDetails(e, idx)}<button type="button" class="cm-close" aria-label="Close event details">×</button>`;
+        dialog.querySelector('.cm-close').onclick = () => dialog.close();
+        dialog.querySelector('.ev-save').onclick = () => saveEvent(e);
+        dialog.onclose = () => {
+            dialog.classList.remove('ev-dialog');
+            dialog.setAttribute('aria-label', 'Send for review');
+            dialog.onclose = null;
+        };
+        dialog.showModal();
+    }
+    // Import the local start in the organizer's time zone. No end time is collected.
+    function saveEvent(e) {
+        const clean = (value) => value.replace(/[\\,;]/g, (ch) => '\\' + ch).replace(/[\r\n]+/g, '\\n');
+        const stamp = new Date()
+            .toISOString()
+            .replace(/[-:]/g, '')
+            .replace(/\.\d+Z$/, 'Z');
+        const start = e.date.replaceAll('-', '') + 'T' + e.time.replace(':', '') + '00';
+        const uid = Array.from(e.name + e.website).reduce(
+            (h, c) => Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0,
+            2166136261,
+        );
+        const lines = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Cerney Selects//Community Events//EN',
+            'BEGIN:VEVENT',
+            'UID:' + start + '-' + uid + '@cerneyselects.com',
+            'DTSTAMP:' + stamp,
+            'DTSTART;TZID=America/Los_Angeles:' + start,
+            'SUMMARY:' + clean(e.name),
+            'LOCATION:' + clean(e.place),
+            'DESCRIPTION:' + clean(e.summary),
+            'URL:' + e.website,
+            'END:VEVENT',
+            'END:VCALENDAR',
+            '',
+        ];
+        const encoder = new TextEncoder();
+        function fold(line) {
+            let result = '',
+                size = 0;
+            for (const char of line) {
+                const bytes = encoder.encode(char).length;
+                if (size + bytes > 75) {
+                    result += '\r\n ';
+                    size = 1;
+                }
+                result += char;
+                size += bytes;
             }
-            <div class="cm-invite"><div><h3>Organizing an event?</h3><p>Send the details to Cerney Media for review.</p></div>
-            <button class="cm-button gold" data-apply="event">Submit an event →</button></div>`;
+            return result;
+        }
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(
+            new Blob([lines.map(fold).join('\r\n')], { type: 'text/calendar;charset=utf-8' }),
+        );
+        link.download = 'cerney-selects-' + e.date + '-' + uid + '.ics';
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     }
     function apply(kind) {
         const org = kind === 'nonprofit';
@@ -188,7 +309,7 @@
                                   `<option value="${esc(y.id)}" ${x.eventId === y.id ? 'selected' : ''}>${esc(y.name)} · ${y.date}</option>`,
                           )
                           .join('')}</select></label>${button('media', 'Save media')}</details>`
-                    : ''
+                    : `<details><summary>Event photo</summary><label>Approved photo URL<input type="url" name="photo" value="${esc(x.photo)}"></label>${button('media', 'Save photo')}</details>`
             }
             ${x.status === 'approved' ? button('checkout', 'Create private payment link') : ''}
             ${x.url ? `<label>Private link<input readonly value="${esc(x.url)}"></label>` : ''}
@@ -210,6 +331,7 @@
         const active = ['events', 'nonprofits', 'community-review'].includes(key);
         main.classList.toggle('is-community', active);
         document.body.classList.toggle('cm-coastal', key === 'nonprofits');
+        document.body.classList.toggle('cm-evening', key === 'events');
         if (compact) {
             const entry = key === 'events' || key === 'nonprofits';
             compact.setAttribute('href', entry ? '#' + key : oldJoin);
@@ -255,6 +377,9 @@
         const button = e.target.closest('button');
         if (!button) return;
         const { apply: kind, year, month: m, action } = button.dataset;
+        if (button.dataset.showEvent) return showEvent(Number(button.dataset.showEvent));
+        if (button.dataset.saveEvent) return saveEvent(data.events[Number(button.dataset.saveEvent)]);
+        if (button.dataset.eventFilter) return eventGrid(button.dataset.eventFilter);
         if (kind) {
             apply(kind);
             if (button.dataset.request)

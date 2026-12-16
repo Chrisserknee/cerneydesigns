@@ -347,3 +347,16 @@ test('late current-month payment invitations are blocked before a card can be co
     d.now(Date.parse('2026-12-31T15:00:00Z'));
     await assert.rejects(d.act('checkout'), { status: 409 });
 });
+
+test('only a reviewed event photo is exposed and the owner can remove it', async () => {
+    const d = demo();
+    const photo = 'https://example.org/event.jpg';
+    await d.handle({ ...application, kind: 'event', date: '2026-12-20', time: '09:00', place: 'Seaside', photo });
+    await d.act('approve');
+    assert.equal((await d.read()).events[0].photo, undefined);
+    await assert.rejects(d.act('media', { photo: 'javascript:alert(1)' }));
+    await d.act('media', { photo });
+    assert.equal((await d.read()).events[0].photo, photo);
+    await d.act('media', { photo: '' });
+    assert.equal((await d.read()).events[0].photo, '');
+});

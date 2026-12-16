@@ -96,7 +96,15 @@ function published(rows, now) {
         const { name, website, summary } = x;
         if (x.kind === 'event') {
             if (x.date >= localDate(now))
-                events.push({ name, website, summary, date: x.date, time: x.time, place: x.place });
+                events.push({
+                    name,
+                    website,
+                    summary,
+                    date: x.date,
+                    time: x.time,
+                    place: x.place,
+                    photo: x.photo,
+                });
         } else if (x.paidUntil > now && x.termEnd > now) {
             partners.push({
                 name,
@@ -251,6 +259,8 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now }) {
             } else if (b.action === 'visibility') {
                 requireThat(typeof b.hidden === 'boolean', 'Choose a visibility setting.');
                 x.hidden = b.hidden;
+            } else if (b.action === 'media' && x.kind === 'event') {
+                x.photo = link(b.photo, true);
             } else if (b.action === 'media' && x.kind === 'nonprofit') {
                 x.video = link(b.video, true);
                 x.photo = link(b.photo, true);
