@@ -39,7 +39,7 @@
     }
     const outbound = (url, label, style = '') =>
         url
-            ? `<a class="cm-button ${style}" href="${esc(url)}" rel="sponsored noopener noreferrer" target="_blank">${label} ↗</a>`
+            ? `<a class="cm-button ${style}" href="${esc(url)}" rel="sponsored noopener noreferrer" target="_blank">${label}${label.startsWith('Donate') ? '' : ' ↗'}</a>`
             : '';
     const text = (name, label, max, type = 'text', optional = false) =>
         `<label>${label}<input type="${type}" name="${name}" maxlength="${max}" ${optional ? '' : 'required'} ${type === 'url' ? 'placeholder="https://"' : ''}></label>`;
@@ -49,16 +49,20 @@
             day: 'numeric',
             timeZone: 'UTC',
         });
+    const lineIcon = (path) =>
+        `<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+    const benefit = (icon, title, copy) =>
+        `<div>${lineIcon(icon)}<div><h3>${title}</h3><p>${copy}</p></div></div>`;
     function feature(p) {
-        return `<article class="cm-feature">
-            <div class="cm-art">${p?.photo ? `<img referrerpolicy="no-referrer" src="${esc(p.photo)}" alt="">` : ''}
-            <span>${p ? month(p.month) + ' spotlight' : 'Monterey County'}</span>
-            ${outbound(p?.video, '▶ &nbsp; Watch the story', 'cm-watch')}</div>
-            <div class="cm-story"><small>${p ? 'Paid partnership' : 'Monthly spotlight'}</small>
+        return `<article class="cm-feature" tabindex="-1">
+            <div class="cm-art">${p?.photo ? `<img referrerpolicy="no-referrer" fetchpriority="high" src="${esc(p.photo)}" alt="">` : ''}
+            <span>${p ? month(p.month).split(' ')[0] + ' featured nonprofit' : 'Nonprofit spotlight'}</span>
+            ${p?.video ? `<a class="cm-play" href="${esc(p.video)}" rel="sponsored noopener noreferrer" target="_blank" aria-label="Watch the story of ${esc(p.name)}"><svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3v18l14-9z"/></svg></a>` : ''}</div>
+            <div class="cm-story"><small>${p ? 'Paid partnership · ' + month(p.month) : 'Monthly spotlight'}</small>
             <h2>${p ? esc(p.name) : 'A local story each month'}</h2>
             <p>${p ? esc(p.summary) : 'Meet the people behind a local nonprofit, see their work and find out how to help. Our first partner will appear here.'}</p>
-            ${p?.event ? `<p class="cm-related"><a href="${esc(p.event.website)}" target="_blank" rel="sponsored noopener noreferrer">${dateLabel(p.event.date)} · ${esc(p.event.name)} ↗</a></p>` : ''}
-            <div class="cm-actions">${outbound(p?.website, 'Learn more', 'primary')}${outbound(p?.donate, 'Donate directly')}</div></div></article>`;
+            ${p?.event ? `<a class="cm-upcoming" href="${esc(p.event.website)}" target="_blank" rel="sponsored noopener noreferrer">${lineIcon(icons[2])}<span><strong>Upcoming · ${esc(p.event.name)}</strong>${dateLabel(p.event.date)} · Event details ↗</span></a>` : ''}
+            <div class="cm-actions">${outbound(p?.donate, 'Donate ' + lineIcon(icons[1]), 'primary')}${outbound(p?.website, 'Learn more', p?.donate ? '' : 'primary')}</div></div></article>`;
     }
     const terms = `<details class="cm-terms"><summary>Nonprofit partnership terms</summary>
         <p>Request one available month for a dedicated video about your organization. We review the application and confirm the month before sending a payment link. Submitting a request is free.</p>
@@ -75,21 +79,28 @@
             const m = year + '-' + String(i + 1).padStart(2, '0');
             const item = data.partners.find((p) => p.month === m);
             const label = month(m).split(' ')[0];
+            const tag = `<span class="cm-tag">${label}</span>`;
+            if (item)
+                return `<button data-month="${m}" aria-pressed="${p === item}">
+                <span class="cm-thumbnail">${item.photo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(item.photo)}" alt="">` : ''}${tag}</span>
+                <strong>${esc(item.name)} <i aria-hidden="true">↗</i></strong></button>`;
             if (data.available.includes(m))
-                return `<button class="cm-open" data-apply="nonprofit" data-request="${m}">${label}<span>Request month →</span></button>`;
-            return item
-                ? `<button data-month="${m}" aria-pressed="${p === item}">${label} ↗<strong>${esc(item.name)}</strong></button>`
-                : `<div>${label}<span>${m < data.months[0] ? '—' : 'To be announced'}</span></div>`;
+                return `<button class="cm-open" data-apply="nonprofit" data-request="${m}"><strong>${label}</strong><span>Request month →</span></button>`;
+            return `<div>${label}<span>${m < data.months[0] ? '—' : 'To be announced'}</span></div>`;
         }).join('');
-        section.innerHTML = `<header><h1>Support Local Nonprofits</h1>
-            <p>Discover the people and projects serving Monterey County.</p></header>
-            ${new URLSearchParams(location.search).get('setup') === 'received' ? '<p>We’ll verify your payment before your listing goes live.</p>' : ''}
+        section.innerHTML = `<header class="cm-hero"><h1>Support Local Nonprofits</h1>
+            <p>Meet the people making a difference in Monterey County.</p>
+            ${data.available.length ? '<button class="cm-button gold" data-apply="nonprofit">Become a nonprofit partner <span aria-hidden="true">→</span></button>' : '<a class="cm-button gold" href="mailto:cerneymedia@gmail.com?subject=Nonprofit%20waitlist">Ask about openings →</a>'}</header>
+            ${new URLSearchParams(location.search).get('setup') === 'received' ? '<p class="cm-receipt">We’ll verify your payment before your listing goes live.</p>' : ''}
             ${feature(p)}
-            <div class="cm-invite"><div><h3>Become a nonprofit partner</h3>
-            <p>One dedicated video spotlight and a year in the directory.</p>
-            <p><b>$250/month</b> for 12 months · $3,000 total</p></div>
-            ${data.available.length ? '<button class="cm-button gold" data-apply="nonprofit">Apply for a spotlight →</button>' : '<a class="cm-button gold" href="mailto:cerneymedia@gmail.com?subject=Nonprofit%20waitlist">Ask about openings →</a>'}</div>
-            <div class="cm-calendar"><h2>Partner calendar</h2>${years.map((y) => `<button data-year="${y}" aria-pressed="${year === y}">${y}</button>`).join('')}</div>
+            <section class="cm-benefits" aria-label="How the program works">
+            <h2>How the <br>program works</h2>
+            ${benefit('M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 10l6-4v12l-6-4', 'Video spotlight', 'A dedicated story with Chris Cerney.')}
+            ${benefit(icons[2], 'One per month', 'Request an open month for review.')}
+            ${benefit('M3 9h5l12-5v16L8 15H3zM5 15l1 6h4l-2-6M8 9v6M22 10v4', 'Year-round listing', 'Share events and fundraising links.')}
+            ${benefit(icons[1], '$250 a month', '12 monthly payments. $3,000 total.')}
+            </section>
+            <div class="cm-calendar"><h2>${year} featured partners</h2>${years.map((y) => `<button data-year="${y}" aria-pressed="${year === y}">${y}</button>`).join('')}</div>
             <div class="cm-months">${cells}</div>
             ${terms}
             <p class="cm-fine">One organization is featured each month. Paid partnerships have no influence over Chris Cerney’s independent reporting. Donations go directly through each organization’s website.</p>`;
@@ -198,6 +209,7 @@
         const key = location.hash.slice(1);
         const active = ['events', 'nonprofits', 'community-review'].includes(key);
         main.classList.toggle('is-community', active);
+        document.body.classList.toggle('cm-coastal', key === 'nonprofits');
         if (compact) {
             const entry = key === 'events' || key === 'nonprofits';
             compact.setAttribute('href', entry ? '#' + key : oldJoin);
@@ -254,7 +266,12 @@
         }
         if (m) {
             nonprofits(data.partners.find((p) => p.month === m));
-            window.scrollTo(0, 0);
+            const card = section.querySelector('.cm-feature');
+            card.focus({ preventScroll: true });
+            card.scrollIntoView({
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                block: 'center',
+            });
         }
         if (action) {
             const row = button.closest('article');
@@ -293,6 +310,13 @@
             main.prepend(nav);
             section = document.createElement('section');
             section.className = 'cm';
+            section.addEventListener(
+                'error',
+                (event) => {
+                    if (event.target instanceof HTMLImageElement) event.target.hidden = true;
+                },
+                true,
+            );
             main.append(section);
             dialog = document.createElement('dialog');
             dialog.className = 'cm cm-dialog';

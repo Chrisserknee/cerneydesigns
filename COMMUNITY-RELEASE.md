@@ -20,3 +20,7 @@ Private build. No production registrations, listings, emails or billing changes 
 4. Configure a separate live SELECTS_NONPROFIT_PRICE_ID in Firebase, confirm the restricted Stripe key has access to prices, customers, setup sessions, subscription schedules, invoice payments, charges and refunds. Verify Resend and CERNEYSELECTS_EMAIL_ENABLED. Test a staff-controlled notification before launch.
 5. Release the shared gateway and syncSelectsCommunity job with the Cerney Selects functions. Enable SELECTS_COMMUNITY in Firebase and then set SELECTS_COMMUNITY=true in Vercel production only when approved. Smoke-test the directory, owner authorization, application flow and both community pages. Never deploy the loopback QA harness.
 6. Monitor the 30-minute reconciliation job. To take the public program offline disable the Vercel flag. Keep the Firebase job running for existing customers. Turning off the UI or job does not cancel Stripe billing.
+
+## Photography
+
+The nonprofit header uses [Point Lobos by Y S](https://unsplash.com/photos/6Q0BZKxbW3w) under the [Unsplash License](https://unsplash.com/license). The animal rescue, food pantry, reading, gardening and beach cleanup examples are private preview fixtures only. The production calendar uses approved partner photos or the coastal illustration. A video control appears only when a video URL is supplied.
