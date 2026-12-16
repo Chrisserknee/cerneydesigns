@@ -15,6 +15,12 @@
     try {
       const data = await api({op:'admin-list'});
       byId('login').hidden = true; byId('signOut').hidden = false; byId('list').replaceChildren();
+      fetch('/api/spotlight?handler=community').then(res=>{
+        if(!res.ok||byId('signOut').hidden||byId('communityQueue'))return;
+        const link=node('a','Review nonprofits and events','primary-button');
+        link.href='/#community-review';link.id='communityQueue';
+        byId('refresh').before(link);
+      }).catch(()=>{});
       for (const listing of data.listings) {
         const profile = listing.profile || {};
         const card = node('article', '', 'listing');
@@ -48,7 +54,7 @@
     try {
       const response = await fetch('/api/admin-auth', { method: 'DELETE', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Sign-out failed. Please try again.');
-      byId('list').replaceChildren(); byId('signOut').hidden = true; await load();
+      byId('communityQueue')?.remove(); byId('list').replaceChildren(); byId('signOut').hidden = true; await load();
     } catch (error) { byId('message').textContent = error.message; }
   });
   byId('refresh').addEventListener('click', load);load();

@@ -11,7 +11,7 @@ function gatewayAuthenticated(request, secret, now = Date.now()) {
     return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
 }
 
-function createGateway({ getSecret, makeModeration, makeMemberExtras, now = Date.now }) {
+function createGateway({ getSecret, makeModeration, makeMemberExtras, makeCommunity, now = Date.now }) {
     return async (request, response) => {
         response.set('Cache-Control', 'private, no-store');
         response.set('X-Content-Type-Options', 'nosniff');
@@ -22,7 +22,15 @@ function createGateway({ getSecret, makeModeration, makeMemberExtras, now = Date
         let body;
         try { body = JSON.parse(request.rawBody.toString('utf8')); }
         catch { return response.status(400).json({ error: 'Invalid JSON.' }); }
-        if (!body || Array.isArray(body) || !['ingest', 'review', 'decide', 'retry', 'member-status', 'member-request', 'member-review', 'member-quote', 'member-checkout', 'member-cancel', 'member-orders', 'member-reconcile', 'member-entitlement'].includes(body.op)) return response.status(400).json({ error: 'Unknown moderation operation.' });
+        if (!body || Array.isArray(body) || !['community', 'ingest', 'review', 'decide', 'retry', 'member-status', 'member-request', 'member-review', 'member-quote', 'member-checkout', 'member-cancel', 'member-orders', 'member-reconcile', 'member-entitlement'].includes(body.op)) return response.status(400).json({ error: 'Unknown moderation operation.' });
+        if (body.op === 'community') {
+            if (!makeCommunity) return response.status(404).json({error:'Unavailable.'});
+            try { return response.status(200).json(await makeCommunity().handle(body)); }
+            catch (e) {
+                if (e.publicMessage && [400,409].includes(e.status)) return response.status(e.status).json({error:e.publicMessage});
+                return response.status(503).json({error:'Community service unavailable.'});
+            }
+        }
         try {
             if (body.op.startsWith('member-')) {
                 if (!makeMemberExtras) return response.status(503).json({ error: 'Member options are not available yet.' });

@@ -103,6 +103,6 @@ function createBillingProvider({ settings, stripe, now = Date.now }) {
             await stripe.subscriptionSchedules.update(schedule.id, { end_behavior: 'cancel', phases: [{ start_date: schedule.phases[0].start_date, end_date: request.billing.minimumEnd, items: [{ price: sub.items.data[0].price.id, quantity: 1 }], proration_behavior: 'none' }], proration_behavior: 'none' }, { idempotencyKey: `selects-cancel-minimum:${sub.id}` });
         } else await stripe.subscriptions.update(sub.id, { cancel_at_period_end: true }, { idempotencyKey: `selects-cancel:${sub.id}` });
     }
-    return { base, checkout, inspect, minimum, cancel };
+    return { base, checkout, inspect, minimum, cancel, goodInvoice };
 }
 module.exports = { createBillingProvider, MARKER };
