@@ -1,5 +1,6 @@
 import { uploadFile } from "/news/upload.js";
 import { videoCover } from "/admin/news/video-cover.js?v=20261108-fast";
+import { createBatchUpload } from "/admin/news/batch-upload.js?v=20261128-batch";
 const $ = (id) => document.getElementById(id);
 let posts = [],
   currentId = crypto.randomUUID(),
@@ -27,6 +28,12 @@ async function request(path, body, method = "POST") {
   return result;
 }
 const api = (body) => request("/api/news", body);
+const batch = createBatchUpload({ api, uploadFile, refreshPosts: load });
+$("show-batch").addEventListener("click", () => batch.show(!batch.isOpen()));
+$("back-to-editor").addEventListener("click", () => {
+  batch.show(false);
+  $("show-batch").focus();
+});
 const status = (post) =>
   post.status === "draft"
     ? "draft"
@@ -101,6 +108,7 @@ function renderLibrary() {
       if (busy) return;
       if (dirty && !confirm("Discard unsaved changes and open this post?"))
         return;
+      batch.show(false);
       open(post);
     });
     list.append(button);
@@ -449,6 +457,7 @@ $("save-draft").addEventListener("click", () => save("draft"));
 $("new-post").addEventListener("click", () => {
   if (dirty && !confirm("Discard unsaved changes and start a new post?"))
     return;
+  batch.show(false);
   void open();
   $("title").focus();
 });
@@ -543,8 +552,8 @@ $("login-form").addEventListener("submit", async (event) => {
   }
 });
 $("logout").addEventListener("click", async () => {
-  if (busy) return;
-  if (dirty && !confirm("Sign out and discard unsaved changes?")) return;
+  if (busy || batch.isRunning()) return;
+  if ((dirty || batch.hasUnsaved()) && !confirm("Sign out and discard unsaved changes?")) return;
   try {
     await request("/api/admin-auth", null, "DELETE");
     location.reload();
@@ -553,7 +562,7 @@ $("logout").addEventListener("click", async () => {
   }
 });
 window.addEventListener("beforeunload", (event) => {
-  if (dirty || busy) {
+  if (dirty || busy || batch.isRunning() || batch.hasUnsaved()) {
     event.preventDefault();
     event.returnValue = "You have unsaved work.";
   }

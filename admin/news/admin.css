@@ -5,7 +5,8 @@
 .desk-main h1{font-size:34px;line-height:1.2;letter-spacing:-1px}
 .desk-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:36px}
 .desk-heading>div>p:last-child{color:var(--muted);font-size:12px;margin-top:10px}
-.desk-heading>.primary{width:auto;padding:11px 24px}
+.desk-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.desk-actions button{width:auto;padding:11px 16px;white-space:nowrap}
 .desk-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:40px}
 .post-library{min-width:0}
 .library-heading{display:flex;align-items:center;justify-content:space-between}
@@ -22,7 +23,17 @@
 .library-empty{color:var(--muted);font-size:12px;padding:16px 0 30px;line-height:1.9}
 .library-footer{border-top:1px solid var(--line);margin-top:30px;padding-top:20px;font-size:11px}
 .library-footer>.small-button{padding-left:0;margin-top:10px}
-#editor{background:#121c26;border:1px solid #2c3d4d;border-radius:12px;padding:30px}
+#editor,#batch-upload{background:#121c26;border:1px solid #2c3d4d;border-radius:12px;padding:30px;min-width:0}
+.batch-report{margin-top:16px;padding:18px;border:1px solid var(--line);border-radius:8px}
+.batch-report-heading,.batch-report-footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px 13px}
+.batch-report-heading{justify-content:space-between;margin-bottom:15px}
+.batch-report-heading h3{font-size:13px;overflow-wrap:anywhere;min-width:0}
+.batch-report-heading span,.batch-report-footer{font-size:11px;color:var(--muted)}
+.batch-report-status{margin-right:auto}
+.batch-report-status.error{color:var(--salmon)}
+.batch-report progress{width:100%;height:6px;margin-bottom:8px;accent-color:var(--blue)}
+#batch-upload .hint,#batch-message{margin-top:10px}
+.batch-report [hidden]{display:none}
 .editor-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;gap:16px}
 .editor-heading h2{font-size:23px;letter-spacing:-.6px}
 .status-badge{display:inline-block;font-size:9px;letter-spacing:.9px;color:var(--blue);border:1px solid #3b5267;border-radius:4px;padding:4px 9px}
@@ -65,7 +76,7 @@
 #preview-caption{white-space:pre-wrap;overflow-wrap:anywhere}
 .library-error{color:var(--salmon)}
 @media(max-width:900px){.desk-layout{grid-template-columns:230px minmax(0,1fr);gap:20px}
-#editor{padding:22px}
+#editor,#batch-upload{padding:22px}
 .field-row{grid-template-columns:1fr;gap:0}
 .desk-label{display:none}
 .desk-main{padding-top:28px}
@@ -76,11 +87,11 @@
 .desk-main{padding:28px 18px 60px}
 .desk-main h1{font-size:29px}
 .desk-heading{gap:15px;align-items:start}
-.desk-heading>.primary{font-size:10px;padding:10px 12px;white-space:nowrap}
+.desk-actions button{font-size:10px;padding:10px 12px}
 .desk-heading>div>p:last-child{font-size:11px;max-width:230px}
 .desk-layout{display:flex;flex-direction:column}
 .post-library{order:2;margin-top:20px}
-#editor{padding:21px 17px}
+#editor,#batch-upload{padding:21px 17px}
 .desk-main input:not([type=checkbox]):not([type=file]),.desk-main textarea{font-size:16px}
 .editor-actions{flex-wrap:wrap}
 .editor-actions button{font-size:10px}

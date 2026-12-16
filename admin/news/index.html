@@ -7,7 +7,7 @@
     <title>Publishing desk — Chris Cerney</title>
     <link rel="icon" href="/images/favicon-cc.svg" />
     <link rel="stylesheet" href="/news/news.css" />
-    <link rel="stylesheet" href="/admin/news/admin.css?v=20261108-articles" />
+    <link rel="stylesheet" href="/admin/news/admin.css?v=20261128-batch" />
     <link
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
@@ -51,7 +51,10 @@
             <p><a href="/admin/news/comments.html">Review video comments →</a></p>
             <p><a href="/admin/news/alerts.html">App notifications & breaking updates →</a></p>
           </div>
-          <button class="primary" id="new-post">＋ New post</button>
+          <div class="desk-actions">
+            <button type="button" class="secondary" id="show-batch" aria-expanded="false" aria-controls="batch-upload">Batch upload</button>
+            <button class="primary" id="new-post">＋ New post</button>
+          </div>
         </div>
         <div class="desk-layout">
           <aside class="post-library">
@@ -178,9 +181,52 @@
             <p id="editor-message" class="message" role="status"></p>
             <p id="live-link"></p>
           </form>
+          <section id="batch-upload" aria-labelledby="batch-title" hidden>
+            <div class="editor-heading">
+              <h2 id="batch-title">Batch upload</h2>
+              <button type="button" class="small-button" id="back-to-editor">Back to editor</button>
+            </div>
+            <label class="upload-zone">
+              <strong>Choose videos</strong>
+              <span>Each video becomes a separate report with its own headline and description.</span>
+              <small>MP4 or WebM, up to 2:59 and 2 GB per video.</small>
+              <input id="batch-files" type="file" accept="video/mp4,video/webm,.mp4,.webm" multiple />
+            </label>
+            <div id="batch-reports"></div>
+            <div class="editor-actions">
+              <button type="button" class="secondary" id="batch-drafts" disabled>Save ready drafts</button>
+              <button type="button" class="primary" id="batch-publish" disabled>Publish ready reports ↗</button>
+            </div>
+            <p class="hint">Publishing from a batch keeps subscriber alerts off.</p>
+            <p id="batch-message" class="message" role="status"></p>
+          </section>
         </div>
       </section>
     </main>
+    <template id="batch-report-template">
+      <section class="batch-report">
+        <div class="batch-report-heading">
+          <h3 data-filename></h3>
+          <span data-duration></span>
+        </div>
+        <div class="field-row">
+          <label>Headline<input data-field="title" type="text" required /></label>
+          <label>Original report date <span class="optional">Optional</span><input data-field="date" type="date" /></label>
+        </div>
+        <label>Description<textarea data-field="description" rows="3" required></textarea></label>
+        <div class="field-row">
+          <label>Location <span class="optional">Optional</span><input data-field="location" type="text" /></label>
+          <label>Topic <span class="optional">Optional</span><input data-field="topic" type="text" list="topics" /></label>
+        </div>
+        <progress data-progress max="1" value="0" hidden></progress>
+        <div class="batch-report-footer">
+          <span class="batch-report-status" data-status></span>
+          <button type="button" class="small-button" data-retry hidden>Retry</button>
+          <a data-link target="_blank" rel="noopener" hidden>Open report ↗</a>
+          <button type="button" class="small-button" data-remove>Remove from batch</button>
+        </div>
+      </section>
+    </template>
     <dialog id="preview-dialog" aria-labelledby="preview-title">
       <button class="dialog-close" data-close aria-label="Close preview">
         ×
@@ -192,7 +238,7 @@
     </dialog>
     <script
       type="module"
-      src="/admin/news/admin.js?v=20261108-fast"
+      src="/admin/news/admin.js?v=20261128-batch"
     ></script>
   </body>
 </html>
