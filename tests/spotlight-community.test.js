@@ -44,7 +44,6 @@ test('private, validated applications cannot set status, prices, or media', asyn
         { donate: 'http://bad.example' },
         { name: '' },
         { fax: 'spam' },
-        { requestedMonth: '2028-01' },
         { summary: 'a'.repeat(341) },
     ])
         await assert.rejects(d.handle({ ...application, ...patch }));
@@ -52,7 +51,7 @@ test('private, validated applications cannot set status, prices, or media', asyn
     const x = d.rows[0];
     assert.equal(x.status, 'pending');
     assert.equal(x.terms, TERMS);
-    assert.equal(x.requestedMonth, '2027-01');
+    assert.equal(x.requestedMonth, undefined);
     assert(!x.video && !x.month && !x.price);
     await assert.rejects(d.act('checkout'));
     assert.deepEqual((await d.read()).partners, []);
@@ -67,10 +66,10 @@ test('pending requests can overlap, approved reservations cannot', async () => {
     await d.act('approve', { month });
     await assert.rejects(d.act('approve', { month }, 1), { status: 409 });
     await assert.rejects(d.act('decline', { revision: 0 }), { status: 409 });
-    await assert.rejects(d.handle({ ...application, name: 'C' }), { status: 409 });
-    assert(!(await d.read()).available.includes(month));
+    await d.handle({ ...application, name: 'C' });
+    assert.equal((await d.read()).available, undefined);
     await d.act('decline');
-    assert((await d.read()).available.includes(month));
+    assert.equal((await d.read()).accepting, true);
     await d.act('approve', { month }, 1);
     assert.equal((await d.read()).partners.length, 0);
 });
@@ -359,4 +358,115 @@ test('only a reviewed event photo is exposed and the owner can remove it', async
     assert.equal((await d.read()).events[0].photo, photo);
     await d.act('media', { photo: '' });
     assert.equal((await d.read()).events[0].photo, '');
+});
+test('empty at launch, owner-only assignment, and a separate checkout switch', async () => {
+    const d = demo({ billing: { invite: async () => assert.fail('no checkout') }, allowCheckout: false });
+    const request = { ...application, requestedMonth: undefined, month: '2027-06' };
+    await d.handle(request);
+    assert(!d.rows[0].month && !d.rows[0].requestedMonth);
+    await assert.rejects(d.act('approve'), { status: 400 });
+    const queue = await d.handle({ action: 'list' });
+    assert.equal(queue.months.length, 12);
+    assert.equal(queue.billingReady, false);
+    for (let i = 0; i < 12; i++) {
+        if (i) await d.handle({ ...request, name: 'Org ' + i, email: 'org' + i + '@example.org' });
+        await d.act('approve', { month: queue.months[i] }, i);
+    }
+    await assert.rejects(d.act('checkout'), { status: 409 });
+    const page = await d.read();
+    assert.equal(page.accepting, false);
+    assert.deepEqual(page.partners, []);
+    assert.deepEqual(page.events, []);
+    await assert.rejects(d.handle({ ...request, name: 'Overflow' }), { status: 409 });
+    await d.act('decline');
+    assert.equal((await d.read()).accepting, true);
+});
+
+test('concurrent checkout is locked, retries reuse the same application revision', async () => {
+    const attempts = [];
+    const d = demo({
+        billing: {
+            invite: async (x) => {
+                attempts.push(x.revision);
+                if (attempts.length === 1) throw Error('timeout');
+                return { id: 'cs_1', customer: 'cus_1', url: 'https://checkout.stripe.com/test' };
+            },
+        },
+    });
+    await d.handle(application);
+    await d.act('approve', { month: '2027-01' });
+    const results = await Promise.allSettled([d.act('checkout'), d.act('checkout')]);
+    assert(results.every((x) => x.status === 'rejected'));
+    assert.equal(attempts.length, 1);
+    await assert.rejects(d.act('approve', { month: '2027-02' }));
+    await assert.rejects(d.act('decline'));
+    await d.act('checkout');
+    assert.equal(attempts[0], attempts[1]);
+    assert.equal(d.rows[0].status, 'waiting');
+});
+
+test('verified webhook prompts refresh only for the right customer and cannot grant access by itself', async () => {
+    let checks = 0;
+    const d = demo({
+        billing: {
+            invite: async () => ({ id: 'cs', customer: 'cus', url: 'https://checkout.stripe.com/test' }),
+            check: async () => {
+                checks++;
+                return null;
+            },
+        },
+    });
+    await d.handle(application);
+    await d.act('approve', { month: '2027-02' });
+    await d.act('checkout');
+    await d.act('stripe-event', { customer: 'wrong' });
+    assert.equal(checks, 0);
+    await d.act('stripe-event', { customer: 'cus', status: 'active' });
+    assert.equal(checks, 1);
+    assert.deepEqual((await d.read()).partners, []);
+});
+
+test('Stripe signature check runs before community routing, signed invoice metadata is resolved', async () => {
+    const { createHandler } = require('../api/spotlight-webhook');
+    const prior = process.env.SELECTS_COMMUNITY;
+    process.env.SELECTS_COMMUNITY = 'true';
+    try {
+        const calls = [];
+        const metadata = { program: TERMS, application: 'app' };
+        const handler = createHandler({
+            getConfig: () => ({ live: true, secret: 'test', webhookSecret: 'test' }),
+            makeStripe: () => ({
+                webhooks: {
+                    constructEvent: (raw, sig) => {
+                        if (sig !== 'ok') throw Error('signature');
+                        return {
+                            livemode: true,
+                            type: 'invoice.paid',
+                            data: { object: { customer: 'cus', parent: { subscription_details: { metadata } } } },
+                        };
+                    },
+                },
+            }),
+            moderate: async (...args) => calls.push(args),
+        });
+        const res = {
+            setHeader() {},
+            status(code) {
+                this.code = code;
+                return this;
+            },
+            json() {},
+        };
+        const req = { method: 'POST', body: Buffer.from('{}'), headers: {} };
+        await handler(req, res);
+        assert.equal(res.code, 400);
+        assert.deepEqual(calls, []);
+        req.headers['stripe-signature'] = 'ok';
+        await handler(req, res);
+        assert.equal(res.code, 200);
+        assert.deepEqual(calls, [['community', { action: 'stripe-event', id: 'app', customer: 'cus' }]]);
+    } finally {
+        if (prior === undefined) delete process.env.SELECTS_COMMUNITY;
+        else process.env.SELECTS_COMMUNITY = prior;
+    }
 });

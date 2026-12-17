@@ -71,16 +71,17 @@ exports.cerneySelectsLogoApi = onRequest({
 
 // Separate opt-in from the ordinary $250 Featured business price and subscriptions.
 const communityEnabled=defineBoolean('SELECTS_COMMUNITY',{default:false});
-const communityPrice=defineString('SELECTS_NONPROFIT_PRICE_ID',{default:''});
+const nonprofitCheckout=defineBoolean('SELECTS_NONPROFIT_CHECKOUT',{default:false});
+const communityPrice=defineString('SELECTS_NONPROFIT_PRICE_ID',{default:'price_1UnV9yPiCHIUlVvnSycYjfjq'});
 function communityService(){
     if(!communityEnabled.value())throw new Error('Community release disabled');
     const nonprofitPrice=communityPrice.value();
-    if(!/^price_[A-Za-z0-9]+$/.test(nonprofitPrice) || [livePrice.value(),featuredMembershipPrice.value(),featuredPrice.value(),mustachePrice.value(),setupPrice.value()].includes(nonprofitPrice))
+    if(nonprofitPrice && (!/^price_[A-Za-z0-9]+$/.test(nonprofitPrice) || [livePrice.value(),featuredMembershipPrice.value(),featuredPrice.value(),mustachePrice.value(),setupPrice.value()].includes(nonprofitPrice)))
         throw new Error('Configure the dedicated nonprofit price before release');
     const {service,bucketStore}=require('./community');
     const {stripeBilling}=require('./community-billing');
     const {FROM,OWNER}=require('./_shared/emails');
-    const stripe=new (require('stripe'))(liveStripe.value(),{apiVersion:'2026-08-26.dahlia',timeout:10000});
+    const stripe=new (require('stripe-community'))(liveStripe.value(),{apiVersion:'2026-11-18.endive',timeout:10000});
     const {goodInvoice}=require('./_shared/member-billing-provider').createBillingProvider({settings:liveSettings(),stripe});
     async function mail(to,key,subject,text){
         if(!liveEmail.value())throw new Error('Notifications disabled');
@@ -91,11 +92,12 @@ function communityService(){
     }
     return service({
         store:bucketStore(getStorage().bucket('tip-line-8c2d7.firebasestorage.app')),
-        billing:stripeBilling(stripe,nonprofitPrice,true,goodInvoice),
+        allowCheckout:nonprofitCheckout.value(),
+        billing:nonprofitPrice ? stripeBilling(stripe,nonprofitPrice,true,goodInvoice) : null,
         notify: row=>mail(OWNER,'review-'+row.id,'Cerney Selects '+row.kind+' awaiting review',
             row.name+'\nReview this submission at https://cerneyselects.com/#community-review'),
         inviteRenewal: row=>mail(row.email,'renewal-'+row.id,'Would you like to renew your Cerney Selects partnership?',
-            'Hi '+row.name+' team,\n\nThank you for spending the year with us! Your 12 monthly payments are complete. Your partnership has ended and will not renew automatically. We’d love to welcome you back. To apply for another year at $250 per month ($3,000 total), please request an available spotlight month at https://cerneyselects.com/#nonprofits. We’ll confirm availability before any new payment.\n\nCerney Media Team')
+            'Hi '+row.name+' team,\n\nThank you for spending the year with us! Your 12 monthly payments are complete. Your partnership has ended and will not renew automatically. We’d love to welcome you back. To apply for another year at $250 per month ($3,000 total), please submit a new application at https://cerneyselects.com/#nonprofits. We’ll confirm availability before any new payment.\n\nCerney Media Team')
     });
 }
 exports.syncSelectsCommunity=onSchedule({...options,schedule:'every 30 minutes',secrets:liveSecrets,retryCount:0},async()=>{

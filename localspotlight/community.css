@@ -1588,3 +1588,15 @@ body.category-showcase.cm-evening {
         transition: none;
     }
 }
+
+.cm-welcome {
+    background: #fff;
+    border: 1px solid #d9e5ee;
+    padding: clamp(24px,4vw,50px) 22px;
+    text-align: center;
+    border-radius: 18px;
+    box-shadow: 0 8px 26px #09284610;
+}
+.cm-welcome svg {color:#216495; width:36px; height:36px}
+.cm-welcome h2 {font-size:clamp(21px,3vw,30px); letter-spacing:-.035em; margin:10px auto 6px}
+.cm .cm-welcome p {color:#405970; margin:0 auto; max-width:410px; line-height:1.5}

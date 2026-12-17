@@ -65,45 +65,34 @@
             <div class="cm-actions">${outbound(p?.donate, 'Donate ' + lineIcon(icons[1]), 'primary')}${outbound(p?.website, 'Learn more', p?.donate ? '' : 'primary')}</div></div></article>`;
     }
     const terms = `<details class="cm-terms"><summary>Nonprofit partnership terms</summary>
-        <p>Request one available month for a dedicated video about your organization. We review the application and confirm the month before sending a payment link. Submitting a request is free.</p>
+        <p>We select one nonprofit per month for a dedicated video. Our team assigns your spotlight month after review. You’ll see the month before you authorize any payments. There’s no fee to apply.</p>
         <p>After you authorize your card, we bill $250 USD monthly for one year. The 12 payments total $3,000. The directory listing begins after the first successful payment and stays visible while paid. Missing payments can interrupt visibility.</p>
         <p>After the term ends, we’ll invite you to apply for another year. There is no automatic renewal. For billing changes or cancellation questions, email <a href="mailto:cerneymedia@gmail.com">cerneymedia@gmail.com</a>.</p>
         <p>Paid spotlights are labeled. Partnerships do not influence independent reporting. You authorize Cerney Media to publish the approved materials you provide.</p></details>`;
     function nonprofits(selected) {
         const p = selected || data.partners.find((p) => p.month === data.months[0]);
-        const years = [
-            ...new Set([...data.months, ...data.partners.map((p) => p.month)].map((m) => m.slice(0, 4))),
-        ].sort();
-        const year = yearChoice || (data.available[0] || p?.month || data.months[0]).slice(0, 4);
-        const cells = Array.from({ length: 12 }, (_, i) => {
-            const m = year + '-' + String(i + 1).padStart(2, '0');
-            const item = data.partners.find((p) => p.month === m);
-            const label = month(m).split(' ')[0];
-            const tag = `<span class="cm-tag">${label}</span>`;
-            if (item)
-                return `<button data-month="${m}" aria-pressed="${p === item}">
-                <span class="cm-thumbnail">${item.photo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(item.photo)}" alt="">` : ''}${tag}</span>
-                <strong>${esc(item.name)} <i aria-hidden="true">↗</i></strong></button>`;
-            if (data.available.includes(m))
-                return `<button class="cm-open" data-apply="nonprofit" data-request="${m}"><strong>${label}</strong><span>Request month →</span></button>`;
-            return `<div>${label}<span>${m < data.months[0] ? '—' : 'To be announced'}</span></div>`;
-        }).join('');
+        const cards = data.partners
+            .map(
+                (item) => `<button data-month="${item.month}" aria-pressed="${p === item}">
+            <span class="cm-thumbnail">${item.photo ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(item.photo)}" alt="">` : ''}<span class="cm-tag">${month(item.month)}</span></span>
+            <strong>${esc(item.name)} <i aria-hidden="true">↗</i></strong></button>`,
+            )
+            .join('');
         section.innerHTML = `<header class="cm-hero"><h1>Support Local Nonprofits</h1>
             <p>Meet the people making a difference in Monterey County.</p>
-            ${data.available.length ? '<button class="cm-button gold" data-apply="nonprofit">Become a nonprofit partner <span aria-hidden="true">→</span></button>' : '<a class="cm-button gold" href="mailto:cerneymedia@gmail.com?subject=Nonprofit%20waitlist">Ask about openings →</a>'}</header>
+            ${data.accepting ? '<button class="cm-button gold" data-apply="nonprofit">Become a nonprofit partner <span aria-hidden="true">→</span></button>' : '<a class="cm-button gold" href="mailto:cerneymedia@gmail.com?subject=Nonprofit%20waitlist">Ask about openings →</a>'}</header>
             ${new URLSearchParams(location.search).get('setup') === 'received' ? '<p class="cm-receipt">We’ll verify your payment before your listing goes live.</p>' : ''}
-            ${feature(p)}
+            ${p ? feature(p) : !cards ? `<div class="cm-welcome">${lineIcon(icons[1])}<h2>No nonprofit partners listed yet</h2><p>Our first partner’s story, upcoming events and ways to give will appear here.</p></div>` : ''}
+            ${cards ? `<div class="cm-calendar"><h2>Nonprofit partners</h2></div><div class="cm-months">${cards}</div>` : ''}
             <section class="cm-benefits" aria-label="How the program works">
             <h2>How the <br>program works</h2>
             ${benefit('M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 10l6-4v12l-6-4', 'Video spotlight', 'A dedicated story with Chris Cerney.')}
-            ${benefit(icons[2], 'One per month', 'Request an open month for review.')}
+            ${benefit(icons[2], 'One per month', 'We confirm your month before payment.')}
             ${benefit('M3 9h5l12-5v16L8 15H3zM5 15l1 6h4l-2-6M8 9v6M22 10v4', 'Year-round listing', 'Share events and fundraising links.')}
             ${benefit(icons[1], '$250 a month', '12 monthly payments. $3,000 total.')}
             </section>
-            <div class="cm-calendar"><h2>${year} featured partners</h2>${years.map((y) => `<button data-year="${y}" aria-pressed="${year === y}">${y}</button>`).join('')}</div>
-            <div class="cm-months">${cells}</div>
             ${terms}
-            <p class="cm-fine">One organization is featured each month. Paid partnerships have no influence over Chris Cerney’s independent reporting. Donations go directly through each organization’s website.</p>`;
+            <p class="cm-fine">Paid partnerships have no influence over Chris Cerney’s independent reporting. Donations go directly through each organization’s website.</p>`;
     }
     function eventInfo(event) {
         const day = new Date(event.date + 'T' + event.time + ':00Z');
@@ -172,7 +161,7 @@
         </header>
         ${first ? `<article class="cm-event ev-ticket">${eventArt(first, true)}${eventDetails(first, 0, true)}</article>` : `<div class="ev-empty">${lineIcon(icons[2])}<h2>No upcoming events yet</h2><p>Hosting something local? Submit your event for review.</p></div>`}
         ${months.length ? `<div class="ev-head"><h2>More events</h2>${filters}</div><div class="ev-grid" aria-live="polite"></div>` : ''}
-        <div class="ev-note">${lineIcon(icons[2])}<p>All times are Pacific. Check the organizer’s event page for updates before you go.</p></div>`;
+        ${first ? `<div class="ev-note">${lineIcon(icons[2])}<p>All times are Pacific. Check the organizer’s event page for updates before you go.</p></div>` : ''}`;
         if (months.length) eventGrid('all');
     }
     function showEvent(idx) {
@@ -246,11 +235,10 @@
         const org = kind === 'nonprofit';
         dialog.innerHTML = `<form><button type="button" class="cm-close" aria-label="Close">×</button>
             <h2>${org ? 'Nonprofit partnership' : 'Submit an event'}</h2>
-            <p>${org ? '$250 monthly for one year ($3,000 total). We’ll confirm your spotlight month and send a secure payment link after approval. No automatic renewal.' : 'Our team reviews every submission before publishing. All times are Pacific.'}</p>
+            <p>${org ? '$250 monthly for one year ($3,000 total). Apply for free. After review, our team will assign your spotlight month and confirm it with you before payment. No automatic renewal.' : 'Our team reviews every submission before publishing. All times are Pacific.'}</p>
             ${text('name', org ? 'Organization name' : 'Event name', 90)}
             ${text('email', 'Contact email (private)', 200, 'email')}
             ${text('website', org ? 'Organization website' : 'Event link', 500, 'url')}
-            ${org ? `<label>Requested spotlight month<select name="requestedMonth" required><option value="">Choose an available month</option>${data.available.map((m) => `<option value="${m}">${month(m)}</option>`).join('')}</select></label><p class="cm-fine">Your request does not reserve the month. We’ll invite you to renew after 12 payments.</p>` : ''}
             ${org ? text('donate', 'Donation link (optional)', 500, 'url', true) : `<div class="cm-dates"><label>Date<input type="date" name="date" required min="${data.today}"></label><label>Start time<input type="time" name="time" required></label></div>${text('place', 'Venue and city', 145)}`}
             <label>${org ? 'What does your organization do?' : 'Event details'}<textarea maxlength="340" name="summary" required rows="3"></textarea></label>
             <input type="text" name="fax" hidden tabindex="-1" autocomplete="off">
@@ -276,8 +264,7 @@
             }
         };
     }
-    let yearChoice;
-    function reviews({ rows, months, today }) {
+    function reviews({ rows, months, today, billingReady }) {
         const reserved = rows.filter((x) => x.month && !['canceled', 'declined'].includes(x.status));
         section.innerHTML = `<h1>Community review</h1><p>Check the organization, links and permission to use media. Share payment links privately after approval.</p>
         ${
@@ -290,11 +277,11 @@
                     return `<article class="cm-review" data-id="${esc(x.id)}" data-revision="${x.revision}">
             <small>${x.kind} · ${esc(x.status)} ${x.hidden ? '· Hidden' : ''} ${x.month ? '· ' + month(x.month) : ''}</small>
             <h2>${esc(x.name)}</h2><p>${esc(x.email)} · ${org ? '$250 × 12' : esc(x.date + ' ' + x.time + ' PT · ' + x.place)}</p>
-            ${x.requestedMonth ? `<p>Requested ${month(x.requestedMonth)}${x.renewalSent ? ' · Renewal invitation sent' : ''}</p>` : ''}
+            ${x.renewalSent ? '<p>Renewal invitation sent</p>' : ''}
             <p>${esc(x.summary)}</p>${outbound(x.website, 'Website')} ${outbound(x.donate, 'Donation page')}
             ${
                 ['pending', 'approved'].includes(x.status)
-                    ? `<div class="cm-actions">${org ? `<select aria-label="Spotlight month" name="month"><option value="">Select month</option>${months.map((m) => `<option value="${m}" ${(x.month || x.requestedMonth) === m && !reserved.some((y) => y !== x && y.month === m) ? 'selected' : ''} ${reserved.some((y) => y !== x && y.month === m) ? 'disabled' : ''}>${month(m)}</option>`).join('')}</select>` : ''}
+                    ? `<div class="cm-actions">${org ? `<select aria-label="Spotlight month" name="month"><option value="">Select month</option>${months.map((m) => `<option value="${m}" ${x.month === m && !reserved.some((y) => y !== x && y.month === m) ? 'selected' : ''} ${reserved.some((y) => y !== x && y.month === m) ? 'disabled' : ''}>${month(m)}${reserved.some((y) => y !== x && y.month === m) ? ' · Reserved' : ''}</option>`).join('')}</select>` : ''}
             ${button('approve', org ? 'Reserve month' : 'Publish event')}${button('decline', 'Decline')}</div>`
                     : ''
             }
@@ -311,7 +298,7 @@
                           .join('')}</select></label>${button('media', 'Save media')}</details>`
                     : `<details><summary>Event photo</summary><label>Approved photo URL<input type="url" name="photo" value="${esc(x.photo)}"></label>${button('media', 'Save photo')}</details>`
             }
-            ${x.status === 'approved' ? button('checkout', 'Create private payment link') : ''}
+            ${['approved', 'issuing'].includes(x.status) ? (billingReady ? button('checkout', x.status === 'issuing' ? 'Retry private link' : 'Create private payment link') : '<p>Month reserved. Payment links are disabled until Stripe is ready.</p>') : ''}
             ${x.url ? `<label>Private link<input readonly value="${esc(x.url)}"></label>` : ''}
             ${org && ['waiting', 'active', 'scheduled', 'unpaid'].includes(x.status) ? button('sync', 'Check payment') : ''}
             ${x.status === 'active' ? button('visibility', x.hidden ? 'Show listing' : 'Hide listing') : ''}
@@ -339,7 +326,7 @@
             compact.onclick = entry
                 ? (e) => {
                       e.preventDefault();
-                      if (key === 'nonprofits' && !data.available.length)
+                      if (key === 'nonprofits' && !data.accepting)
                           location.href = 'mailto:cerneymedia@gmail.com?subject=Nonprofit%20waitlist';
                       else apply(key === 'events' ? 'event' : 'nonprofit');
                   }
@@ -363,9 +350,9 @@
                 const queue = await request({ action: 'list' });
                 if (current === version) reviews(queue);
             } else {
-                if (current > 1) data = await request();
+                const latest = current > 1 ? await request() : data;
                 if (current !== version) return;
-                yearChoice = null;
+                data = latest;
                 if (key === 'events') events();
                 else nonprofits();
             }
@@ -376,19 +363,11 @@
     async function click(e) {
         const button = e.target.closest('button');
         if (!button) return;
-        const { apply: kind, year, month: m, action } = button.dataset;
+        const { apply: kind, month: m, action } = button.dataset;
         if (button.dataset.showEvent) return showEvent(Number(button.dataset.showEvent));
         if (button.dataset.saveEvent) return saveEvent(data.events[Number(button.dataset.saveEvent)]);
         if (button.dataset.eventFilter) return eventGrid(button.dataset.eventFilter);
-        if (kind) {
-            apply(kind);
-            if (button.dataset.request)
-                dialog.querySelector('[name=requestedMonth]').value = button.dataset.request;
-        }
-        if (year) {
-            yearChoice = year;
-            nonprofits();
-        }
+        if (kind) apply(kind);
         if (m) {
             nonprofits(data.partners.find((p) => p.month === m));
             const card = section.querySelector('.cm-feature');
@@ -403,6 +382,11 @@
             const payload = { action, id: row.dataset.id, revision: Number(row.dataset.revision) };
             for (const el of row.querySelectorAll('[name]')) payload[el.name] = el.value;
             if (action === 'visibility') payload.hidden = button.textContent === 'Hide listing';
+            if (action === 'approve' && row.querySelector('[name=month]') && !payload.month) {
+                row.querySelector('[role=alert]').textContent = 'Select a spotlight month before approving.';
+                row.querySelector('[name=month]').focus();
+                return;
+            }
             const when = action === 'approve' && payload.month ? ' in ' + month(payload.month) : '';
             if (
                 ['decline', 'checkout', 'approve'].includes(action) &&

@@ -66,7 +66,6 @@ function submission(b, now) {
         x.place = clean(b.place, 145);
     } else {
         x.donate = link(b.donate, true);
-        x.requestedMonth = clean(b.requestedMonth, 7);
         x.terms = TERMS;
     }
     return x;
@@ -74,7 +73,9 @@ function submission(b, now) {
 function reserved(x) {
     return (
         x.kind === 'nonprofit' &&
-        ['approved', 'waiting', 'scheduled', 'active', 'unpaid', 'completed'].includes(x.status)
+        ['approved', 'issuing', 'waiting', 'scheduled', 'active', 'unpaid', 'completed', 'review'].includes(
+            x.status,
+        )
     );
 }
 function eventsForPartner(rows, x, now) {
@@ -95,7 +96,7 @@ function published(rows, now) {
         if (x.hidden || x.status !== 'active') continue;
         const { name, website, summary } = x;
         if (x.kind === 'event') {
-            if (x.date >= localDate(now))
+            if (x.reviewed && x.date >= localDate(now))
                 events.push({
                     name,
                     website,
@@ -105,7 +106,14 @@ function published(rows, now) {
                     place: x.place,
                     photo: x.photo,
                 });
-        } else if (x.paidUntil > now && x.termEnd > now) {
+        } else if (
+            x.kind === 'nonprofit' &&
+            x.terms === TERMS &&
+            x.reviewed &&
+            x.month &&
+            x.paidUntil > now &&
+            x.termEnd > now
+        ) {
             partners.push({
                 name,
                 website,
@@ -122,7 +130,7 @@ function published(rows, now) {
     return {
         today: localDate(now),
         months: months(now),
-        available,
+        accepting: available.length > 0,
         events: events.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
         partners: partners.sort((a, b) => a.month.localeCompare(b.month)),
     };
@@ -164,7 +172,7 @@ function bucketStore(bucket) {
         },
     };
 }
-function service({ store, billing, notify, inviteRenewal, clock = Date.now }) {
+function service({ store, billing, notify, inviteRenewal, clock = Date.now, allowCheckout = true }) {
     async function update(x, changes) {
         return store.write((rows) => {
             const row = rows.find((y) => y.id === x.id);
@@ -175,6 +183,11 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now }) {
     }
     async function handle(b) {
         const now = clock();
+        if (b.action === 'stripe-event') {
+            const row = (await store.read()).find((x) => x.kind === 'nonprofit' && x.id === b.id);
+            if (row && row.customer && row.customer === b.customer) await sync(row);
+            return { ok: true };
+        }
         if (b.action === 'read') return published(await store.read(), now);
         if (b.action === 'apply') {
             const x = submission(b, now);
@@ -197,9 +210,8 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now }) {
                 );
                 if (x.kind === 'nonprofit')
                     requireThat(
-                        requestMonths(now).includes(x.requestedMonth) &&
-                            !rows.some((y) => reserved(y) && y.month === x.requestedMonth),
-                        'That month is unavailable. Reload to choose another.',
+                        requestMonths(now).some((m) => !rows.some((y) => reserved(y) && y.month === m)),
+                        'All months are currently reserved. Please contact Cerney Media.',
                         409,
                     );
                 if (b.source) {
@@ -216,13 +228,24 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now }) {
             return { received: true };
         }
         if (b.action === 'list')
-            return { rows: await store.read(), months: requestMonths(now), today: localDate(now) };
+            return {
+                rows: await store.read(),
+                months: requestMonths(now),
+                today: localDate(now),
+                billingReady: !!billing && allowCheckout,
+            };
         if (b.action === 'checkout' || b.action === 'sync') {
-            const x = (await store.read()).find((y) => y.id === b.id);
+            let x = (await store.read()).find((y) => y.id === b.id);
             requireThat(x?.kind === 'nonprofit' && x.revision === b.revision, 'Refresh the queue.', 409);
             if (b.action === 'checkout') {
+                requireThat(billing && allowCheckout, 'Payment links are currently disabled.', 409);
+                // Take the reservation lock before calling Stripe. Retries use the same revision.
+                if (x.status === 'approved' && requestMonths(now).includes(x.month))
+                    x = await update(x, { status: 'issuing', issuingSince: now });
                 requireThat(
-                    x.status === 'approved' && requestMonths(now).includes(x.month),
+                    x.status === 'issuing' &&
+                        now - x.issuingSince < 23 * 3600000 &&
+                        requestMonths(now).includes(x.month),
                     'Confirm a spotlight month with at least 26 hours left for checkout.',
                     409,
                 );
@@ -257,11 +280,13 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now }) {
                 }
                 x.reviewed = now;
             } else if (b.action === 'visibility') {
+                requireThat(x.status === 'active', 'Listing is not active.', 409);
                 requireThat(typeof b.hidden === 'boolean', 'Choose a visibility setting.');
                 x.hidden = b.hidden;
             } else if (b.action === 'media' && x.kind === 'event') {
                 x.photo = link(b.photo, true);
             } else if (b.action === 'media' && x.kind === 'nonprofit') {
+                requireThat(x.status !== 'issuing', 'Finish creating the payment link first.', 409);
                 x.video = link(b.video, true);
                 x.photo = link(b.photo, true);
                 x.eventId = clean(b.eventId, 40, true);

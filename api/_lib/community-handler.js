@@ -41,6 +41,7 @@ module.exports = async function community(req, res) {
         Buffer.byteLength(JSON.stringify(b)) > 9000
     )
         return sendJson(res, 400, { error: 'Check your request.' });
+    if (b.action === 'stripe-event') return sendJson(res, 403, { error: 'Not available.' });
     if (b.action !== 'apply' && !isAuthenticated(req))
         return sendJson(res, 401, { error: 'Sign in on the business dashboard first.' });
     if (b.action === 'apply') {

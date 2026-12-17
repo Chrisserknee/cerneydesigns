@@ -2,6 +2,7 @@
 
 const { sendJson } = require('./_lib/http');
 const { config, createService, createStripe } = require('./_lib/spotlight');
+const { callModeration } = require('./_lib/spotlight-moderation');
 const MAX_WEBHOOK_BYTES = 256 * 1024;
 
 async function rawBody(request) {
@@ -32,7 +33,7 @@ async function rawBody(request) {
     throw new Error('Raw body required');
 }
 
-function createHandler({ makeStripe = createStripe, getConfig = config } = {}) {
+function createHandler({ makeStripe = createStripe, getConfig = config, moderate = callModeration } = {}) {
     return async function spotlightWebhook(request, response) {
         if (request.method !== 'POST') {
             response.setHeader('Allow', 'POST');
@@ -45,7 +46,17 @@ function createHandler({ makeStripe = createStripe, getConfig = config } = {}) {
         try { event = stripe.webhooks.constructEvent(await rawBody(request), request.headers?.['stripe-signature'], settings.webhookSecret); }
         catch { return sendJson(response, 400, { error: 'Invalid webhook signature or body.' }); }
         try {
-            await createService(stripe, settings).webhook(event);
+            const object = event.data?.object;
+            const metadata = [object?.metadata, object?.parent?.subscription_details?.metadata, object?.subscription_details?.metadata]
+                .find(meta => meta?.program === 'nonprofit-12x250-v1');
+            if (metadata && settings.live && event.livemode === true && process.env.SELECTS_COMMUNITY === 'true') {
+                // Signed events are only a prompt to re-read Stripe. Never trust an event for payment state.
+                if (metadata.application && typeof object.customer === 'string') {
+                    await moderate('community', { action: 'stripe-event', id: metadata.application, customer: object.customer });
+                }
+            } else {
+                await createService(stripe, settings).webhook(event);
+            }
             return sendJson(response, 200, { received: true });
         } catch (error) {
             console.error('Spotlight webhook failed', { name: error?.name, type: error?.type, code: error?.code });
