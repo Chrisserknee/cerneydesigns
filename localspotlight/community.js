@@ -78,7 +78,7 @@
             <div class="cm-actions">${outbound(p?.donate, 'Donate ' + lineIcon(icons[1]), 'primary')}${outbound(p?.website, 'Learn more', p?.donate ? '' : 'primary')}</div></div></article>`;
     }
     const terms = `<details class="cm-terms"><summary>Nonprofit partnership terms</summary>
-        <p>We select one nonprofit per month for a dedicated video. Our team assigns your spotlight month after review. You’ll see the month before you authorize any payments. There’s no fee to apply.</p>
+        <p>Each nonprofit receives a 12-month website listing and one sponsored video with Chris Cerney during that year. We feature a different nonprofit each month and confirm your month with you before payment. There’s no fee to apply.</p>
         <p>After you authorize your card, we bill $250 USD monthly for one year. The 12 payments total $3,000. The directory listing begins after the first successful payment and stays visible while paid. Missing payments can interrupt visibility.</p>
         <p>After the term ends, we’ll invite you to apply for another year. There is no automatic renewal. For billing changes or cancellation questions, email <a href="mailto:cerneymedia@gmail.com">cerneymedia@gmail.com</a>.</p>
         <p>Paid spotlights are labeled. Partnerships do not influence independent reporting. You authorize Cerney Media to publish the approved materials you provide.</p></details>`;
@@ -95,14 +95,14 @@
             <p>Meet the people making a difference in Monterey County.</p>
             ${data.accepting ? '<button class="cm-button gold" data-apply="nonprofit">Become a nonprofit partner <span aria-hidden="true">→</span></button>' : '<a class="cm-button gold" href="mailto:cerneymedia@gmail.com?subject=Nonprofit%20waitlist">Ask about openings →</a>'}</header>
             ${new URLSearchParams(location.search).get('setup') === 'received' ? '<p class="cm-receipt">We’ll verify your payment before your listing goes live.</p>' : ''}
-            ${p ? feature(p) : !cards ? `<div class="cm-welcome">${lineIcon(icons[1])}<h2>No nonprofit partners listed yet</h2><p>Our first partner’s story, upcoming events and ways to give will appear here.</p></div>` : ''}
+            ${p ? feature(p) : !cards ? `<div class="cm-welcome">${lineIcon(icons[1])}<h2>No nonprofit partners listed yet</h2><p>Each month, we spotlight a different nonprofit. Every partner stays listed on the website for a full year.</p></div>` : ''}
             ${cards ? `<div class="cm-calendar"><h2>Nonprofit partners</h2></div><div class="cm-months">${cards}</div>` : ''}
             <section class="cm-benefits" aria-label="How the program works">
             <h2>How the <br>program works</h2>
-            ${benefit('M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 10l6-4v12l-6-4', 'Video spotlight', 'A dedicated story with Chris Cerney.')}
-            ${benefit(icons[2], 'One per month', 'We confirm your month before payment.')}
-            ${benefit('M3 9h5l12-5v16L8 15H3zM5 15l1 6h4l-2-6M8 9v6M22 10v4', 'Year-round listing', 'Share events and fundraising links.')}
-            ${benefit(icons[1], '$250 a month', '12 monthly payments. $3,000 total.')}
+            ${benefit('M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM16 10l6-4v12l-6-4', 'One video spotlight', 'Chris Cerney features your nonprofit once during the year.')}
+            ${benefit(icons[2], 'Your spotlight month', 'We feature a different nonprofit each month and confirm yours before you pay.')}
+            ${benefit('M3 9h5l12-5v16L8 15H3zM5 15l1 6h4l-2-6M8 9v6M22 10v4', '12-month listing', 'Share your work, events and fundraising links all year.')}
+            ${benefit(icons[1], '$250 a month', '12 payments, $3,000 total. No automatic renewal.')}
             </section>
             ${terms}
             <p class="cm-fine">Paid partnerships have no influence over Chris Cerney’s independent reporting. Donations go directly through each organization’s website.</p>`;
@@ -197,7 +197,7 @@
             `<aside class="ev-offer">
           <div><small>Event promotion</small><h2>$250 <span>per event</span></h2></div>
           <div><h3>On Cerney Selects and Instagram</h3>
-          <p>Your event stays listed through the event date. Choose a day beforehand for one sponsored post on Chris Cerney’s Instagram.</p>
+          <p>Your event stays listed through the event date. Request a date before the event for one sponsored feed post on Chris Cerney’s Instagram.</p>
           <p>You supply the flyer and description. We review each request before payment.</p>
           <button class="cm-button ev-submit" data-apply="event">Submit your flyer →</button></div>
         </aside>`,
@@ -314,7 +314,7 @@
         const org = kind === 'nonprofit';
         dialog.innerHTML = `<form><button type="button" class="cm-close" aria-label="Close">×</button>
             <h2>${org ? 'Nonprofit partnership' : 'Promote your event'}</h2>
-            <p>${org ? '$250 monthly for one year ($3,000 total). Apply for free. After review, our team will assign your spotlight month and confirm it with you before payment. No automatic renewal.' : 'One $250 payment covers your Cerney Selects listing through the event date and one sponsored post on Chris Cerney’s Instagram. We confirm your date before payment.'}</p>
+            <p>${org ? 'Your partnership includes a 12-month listing and one sponsored video with Chris Cerney. We feature a different nonprofit each month and confirm your month before you pay. Apply for free. If approved, pay $250 a month for 12 months ($3,000 total). No automatic renewal.' : 'One $250 payment covers your Cerney Selects listing through the event date and one sponsored feed post on Chris Cerney’s Instagram. We confirm availability before you pay.'}</p>
             ${text('name', org ? 'Organization name' : 'Event name', 90)}
             ${text('email', 'Contact email (private)', 200, 'email')}
             ${text('website', org ? 'Organization website' : 'Event link', 500, 'url')}
@@ -322,8 +322,8 @@
                 org
                     ? text('donate', 'Donation link (optional)', 500, 'url', true)
                     : `<div class="cm-dates"><label>Event date<input type="date" name="date" required min="${shiftDay(data.today, 2)}"></label><label>Start time<input type="time" name="time" required></label></div>${text('place', 'Venue and city', 145)}
-            <label>Instagram post date<input type="date" name="postDate" required disabled min="${shiftDay(data.today, 1)}"></label>
-            <p class="ev-hint">Choose your event date first, then select any future day before it for the Instagram post. All dates and times are Pacific.</p>
+            <label>Requested Instagram feed post date<input type="date" name="postDate" required disabled min="${shiftDay(data.today, 1)}"></label>
+            <p class="ev-hint">Choose your event date first, then select any future day before it for the feed post. All dates and times are Pacific.</p>
             <label>Your finished flyer<input type="file" required name="flyer" accept="image/jpeg,image/png,image/webp"></label>
             <p class="ev-hint">JPG, PNG or WebP up to 15 MB. Please supply artwork ready to publish, at least 300 pixels on each side.</p>
             <img class="ev-preview" hidden alt="Your flyer preview">`
@@ -406,7 +406,7 @@
             ${x.renewalSent ? '<p>Renewal invitation sent</p>' : ''}
             ${
                 !org
-                    ? `<p><b>$250 once · Instagram ${esc(x.postDate)} PT</b></p>
+                    ? `<p><b>$250 once · Instagram feed ${esc(x.postDate)} PT</b></p>
             ${
                 x.status !== 'declined'
                     ? `<a class="cm-button" href="${endpoint}&amp;flyer=${esc(x.id)}" target="_blank" rel="noopener">Open flyer ↗</a>
@@ -415,7 +415,7 @@
             }
             <p>Organizer’s description</p><p>${esc(x.originalSummary)}</p>
             ${!['declined', 'issuing'].includes(x.status) ? `<label>Publication copy<textarea name="summary" rows="4" maxlength="340">${esc(x.summary)}</textarea></label>${button('edit', 'Save description')}` : ''}
-            ${x.postedAt ? '<p>Instagram post completed</p>' : x.status === 'active' ? `<p>${today >= x.postDate ? 'Post due' : 'Scheduled date'} · ${esc(x.postDate)} PT. Post manually on Instagram and label it as paid.</p>${button('posted', 'Mark Instagram posted')}` : ''}`
+            ${x.postedAt ? '<p>Instagram feed post completed</p>' : x.status === 'active' ? `<p>${today >= x.postDate ? 'Post due' : 'Scheduled date'} · ${esc(x.postDate)} PT. Publish the flyer once to the Instagram feed and label it as paid.</p>${button('posted', 'Mark feed post complete')}` : ''}`
                     : `<p>${esc(x.summary)}</p>`
             }${outbound(x.website, 'Website')} ${outbound(x.donate, 'Donation page')}
             ${

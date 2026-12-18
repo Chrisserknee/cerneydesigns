@@ -145,7 +145,7 @@ function eventBilling(stripe, live, goodIntent) {
                 custom_text: {
                     submit: {
                         message:
-                            'One-time $250 payment for a Cerney Selects website listing and one sponsored Instagram post on ' +
+                            'One-time $250 payment for a Cerney Selects website listing and one sponsored Instagram feed post on ' +
                             x.postDate +
                             ' (Pacific). You provide the flyer. We may edit your description for clarity and editorial standards. No TikTok post or news coverage.',
                     },

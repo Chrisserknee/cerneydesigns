@@ -794,6 +794,7 @@ test('event checkout is a one-time $250 charge and rechecks payment, identity an
     const adapter = eventBilling(stripe, false, async (pi) => pi === 'good');
     await adapter.invite(x);
     assert.equal(request.mode, 'payment');
+    assert.match(request.custom_text.submit.message, /one sponsored Instagram feed post/);
     assert.equal(request.line_items[0].price_data.unit_amount, 25000);
     assert(!request.line_items[0].price_data.recurring);
     sess.metadata = request.metadata;
