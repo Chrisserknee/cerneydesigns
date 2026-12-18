@@ -17,7 +17,7 @@ async function callModeration(op, payload = {}, settings = moderationConfig()) {
     const timestamp = String(Date.now());
     const signature = createHmac('sha256', settings.secret).update(`${timestamp}.${body}`).digest('hex');
     const response = await fetch(settings.url, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Spotlight-Timestamp': timestamp, 'X-Spotlight-Signature': signature },
+        method: 'POST', headers: { ...(op==='community' && payload.action==='apply' && payload.kind==='event'?{'X-Community-Flyer':'1'}:{}), 'Content-Type': 'application/json', 'X-Spotlight-Timestamp': timestamp, 'X-Spotlight-Signature': signature },
         body, signal: AbortSignal.timeout(25000), redirect: 'error',
     });
     const data = await response.json();

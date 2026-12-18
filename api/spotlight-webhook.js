@@ -48,7 +48,7 @@ function createHandler({ makeStripe = createStripe, getConfig = config, moderate
         try {
             const object = event.data?.object;
             const metadata = [object?.metadata, object?.parent?.subscription_details?.metadata, object?.subscription_details?.metadata]
-                .find(meta => meta?.program === 'nonprofit-12x250-v1');
+                .find(meta => ['nonprofit-12x250-v1','event-instagram-250-v1'].includes(meta?.program));
             if (metadata && settings.live && event.livemode === true && process.env.SELECTS_COMMUNITY === 'true') {
                 // Signed events are only a prompt to re-read Stripe. Never trust an event for payment state.
                 if (metadata.application && typeof object.customer === 'string') {

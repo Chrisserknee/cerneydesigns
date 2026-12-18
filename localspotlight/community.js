@@ -5,7 +5,14 @@
     const esc = (s) =>
         String(s ?? '').replace(
             /[&<>"']/g,
-            (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+            (c) =>
+                ({
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;',
+                })[c],
         );
     const month = (m) =>
         new Date(m + '-01T12:00:00Z').toLocaleDateString('en-US', {
@@ -30,7 +37,13 @@
         const res = await fetch(
             endpoint,
             body
-                ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+                ? {
+                      method: 'POST',
+                      headers: {
+                          'Content-Type': 'application/json',
+                      },
+                      body: JSON.stringify(body),
+                  }
                 : {},
         );
         const result = await res.json();
@@ -96,27 +109,42 @@
     }
     function eventInfo(event) {
         const day = new Date(event.date + 'T' + event.time + ':00Z');
-        const format = (opts) => day.toLocaleString('en-US', { ...opts, timeZone: 'UTC' });
+        const format = (opts) =>
+            day.toLocaleString('en-US', {
+                ...opts,
+                timeZone: 'UTC',
+            });
         return {
             day: day.getUTCDate(),
-            month: format({ month: 'short' }),
-            weekday: format({ weekday: 'long' }),
-            date: format({ month: 'long', day: 'numeric', year: 'numeric' }),
-            time: format({ hour: 'numeric', minute: '2-digit' }),
+            month: format({
+                month: 'short',
+            }),
+            weekday: format({
+                weekday: 'long',
+            }),
+            date: format({
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+            }),
+            time: format({
+                hour: 'numeric',
+                minute: '2-digit',
+            }),
         };
     }
     const locationIcon = 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0z M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0';
     const timeIcon = 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2';
     function eventArt(event, first = false) {
         const info = eventInfo(event);
-        return `<div class="ev-art">
-          ${event.photo ? `<img src="${esc(event.photo)}" referrerpolicy="no-referrer" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'}>` : ''}
+        return `<div class="ev-art${event.sponsored ? ' ev-flyer' : ''}">
+          ${event.photo ? `<img src="${esc(event.photo)}" referrerpolicy="no-referrer" alt="${esc(event.name)} flyer" ${first ? 'fetchpriority="high"' : 'loading="lazy"'}>` : ''}
           <time datetime="${event.date}"><span>${info.month}</span>${info.day}</time></div>`;
     }
     function eventDetails(event, idx, featured = false) {
         const info = eventInfo(event);
         return `<div class="ev-info">
-        <small>${featured ? (event.date === data.today ? 'Today' : 'Up next') : 'Community event'}</small>
+        <small>${event.sponsored ? 'Paid promotion · ' : ''}${featured ? (event.date === data.today ? 'Today' : 'Up next') : 'Community event'}</small>
         <h2>${esc(event.name)}</h2>
         <div class="ev-facts">
         <div>${lineIcon(timeIcon)}<span>${info.weekday}, ${info.date} · ${info.time} PT</span></div>
@@ -124,7 +152,8 @@
         </div>
         <p>${esc(event.summary)}</p>
         <div class="ev-links">
-            <a class="cm-button ev-solid" href="${esc(event.website)}" target="_blank" rel="noopener noreferrer">Event details ↗</a>
+            <a class="cm-button ev-solid" href="${esc(event.website)}" target="_blank" rel="sponsored noopener noreferrer">Event details ↗</a>
+            ${event.sponsored ? `<a class="cm-button ev-save" href="${esc(event.photo)}" target="_blank" rel="noopener">View flyer ↗</a>` : ''}
             <button class="cm-button ev-save" type="button" data-save-event="${idx}">${lineIcon(icons[2])} Add to calendar</button>
         </div></div>`;
     }
@@ -140,7 +169,7 @@
                 return `<button type="button" class="ev-mini" data-show-event="${i}">
             ${eventArt(e)}
             <div class="ev-mini-body">
-                <small>${info.weekday} · ${info.time}</small>
+                <small>Paid · ${info.weekday} · ${info.time}</small>
                 <h3>${esc(e.name)} <span aria-hidden="true">↗</span></h3>
                 <div>${lineIcon(locationIcon)}${esc(e.place)}</div>
             </div></button>`;
@@ -157,11 +186,22 @@
                 : '';
         section.innerHTML = `<header class="ev-hero">
             <div><h1>Community Events</h1><p>Markets, live music and ways to give back across Monterey County.</p></div>
-            <button class="cm-button ev-submit" data-apply="event">${lineIcon('M12 5v14M5 12h14')} Submit an event</button>
+            <button class="cm-button ev-submit" data-apply="event">${lineIcon('M12 5v14M5 12h14')} Promote an event</button>
         </header>
-        ${first ? `<article class="cm-event ev-ticket">${eventArt(first, true)}${eventDetails(first, 0, true)}</article>` : `<div class="ev-empty">${lineIcon(icons[2])}<h2>No upcoming events yet</h2><p>Hosting something local? Submit your event for review.</p></div>`}
+        ${new URLSearchParams(location.search).get('eventPayment') === 'received' ? '<p class="cm-receipt">Thank you. We’ll verify your payment before publishing your event.</p>' : ''}
+        ${first ? `<article class="cm-event ev-ticket">${eventArt(first, true)}${eventDetails(first, 0, true)}</article>` : `<div class="ev-empty">${lineIcon(icons[2])}<h2>No upcoming events yet</h2><p>Have something planned? Send us your flyer and event details.</p></div>`}
         ${months.length ? `<div class="ev-head"><h2>More events</h2>${filters}</div><div class="ev-grid" aria-live="polite"></div>` : ''}
         ${first ? `<div class="ev-note">${lineIcon(icons[2])}<p>All times are Pacific. Check the organizer’s event page for updates before you go.</p></div>` : ''}`;
+        section.insertAdjacentHTML(
+            'beforeend',
+            `<aside class="ev-offer">
+          <div><small>Event promotion</small><h2>$250 <span>per event</span></h2></div>
+          <div><h3>On Cerney Selects and Instagram</h3>
+          <p>Your event stays listed through the event date. Choose a day beforehand for one sponsored post on Chris Cerney’s Instagram.</p>
+          <p>You supply the flyer and description. We review each request before payment.</p>
+          <button class="cm-button ev-submit" data-apply="event">Submit your flyer →</button></div>
+        </aside>`,
+        );
         if (months.length) eventGrid('all');
     }
     function showEvent(idx) {
@@ -223,7 +263,9 @@
         }
         const link = document.createElement('a');
         link.href = URL.createObjectURL(
-            new Blob([lines.map(fold).join('\r\n')], { type: 'text/calendar;charset=utf-8' }),
+            new Blob([lines.map(fold).join('\r\n')], {
+                type: 'text/calendar;charset=utf-8',
+            }),
         );
         link.download = 'cerney-selects-' + e.date + '-' + uid + '.ics';
         document.body.append(link);
@@ -231,21 +273,96 @@
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     }
+    const shiftDay = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+    async function encodeFlyer(file) {
+        if (
+            !file ||
+            !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+            file.size > 15 * 1024 * 1024
+        )
+            throw Error('Choose a JPG, PNG or WebP image up to 15 MB.');
+        const img = new Image();
+        img.src = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(Error('Please choose the flyer again.'));
+            reader.readAsDataURL(file);
+        });
+        try {
+            await img.decode();
+        } catch {
+            throw Error('This image could not be opened. Try exporting it as a JPG.');
+        }
+
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 2048 / Math.max(img.naturalWidth, img.naturalHeight));
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        if (Math.min(canvas.width, canvas.height) < 300)
+            throw Error('Choose a larger flyer, at least 300 pixels on each side.');
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = 'white';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.95, 0.88, 0.8, 0.7]) {
+            const jpeg = canvas.toDataURL('image/jpeg', quality).split(',')[1];
+            if (jpeg && jpeg.length <= 2200000) return jpeg;
+        }
+        throw Error('Please upload a smaller version of the flyer.');
+    }
     function apply(kind) {
         const org = kind === 'nonprofit';
         dialog.innerHTML = `<form><button type="button" class="cm-close" aria-label="Close">×</button>
-            <h2>${org ? 'Nonprofit partnership' : 'Submit an event'}</h2>
-            <p>${org ? '$250 monthly for one year ($3,000 total). Apply for free. After review, our team will assign your spotlight month and confirm it with you before payment. No automatic renewal.' : 'Our team reviews every submission before publishing. All times are Pacific.'}</p>
+            <h2>${org ? 'Nonprofit partnership' : 'Promote your event'}</h2>
+            <p>${org ? '$250 monthly for one year ($3,000 total). Apply for free. After review, our team will assign your spotlight month and confirm it with you before payment. No automatic renewal.' : 'One $250 payment covers your Cerney Selects listing through the event date and one sponsored post on Chris Cerney’s Instagram. We confirm your date before payment.'}</p>
             ${text('name', org ? 'Organization name' : 'Event name', 90)}
             ${text('email', 'Contact email (private)', 200, 'email')}
             ${text('website', org ? 'Organization website' : 'Event link', 500, 'url')}
-            ${org ? text('donate', 'Donation link (optional)', 500, 'url', true) : `<div class="cm-dates"><label>Date<input type="date" name="date" required min="${data.today}"></label><label>Start time<input type="time" name="time" required></label></div>${text('place', 'Venue and city', 145)}`}
-            <label>${org ? 'What does your organization do?' : 'Event details'}<textarea maxlength="340" name="summary" required rows="3"></textarea></label>
+            ${
+                org
+                    ? text('donate', 'Donation link (optional)', 500, 'url', true)
+                    : `<div class="cm-dates"><label>Event date<input type="date" name="date" required min="${shiftDay(data.today, 2)}"></label><label>Start time<input type="time" name="time" required></label></div>${text('place', 'Venue and city', 145)}
+            <label>Instagram post date<input type="date" name="postDate" required disabled min="${shiftDay(data.today, 1)}"></label>
+            <p class="ev-hint">Choose your event date first, then select any future day before it for the Instagram post. All dates and times are Pacific.</p>
+            <label>Your finished flyer<input type="file" required name="flyer" accept="image/jpeg,image/png,image/webp"></label>
+            <p class="ev-hint">JPG, PNG or WebP up to 15 MB. Please supply artwork ready to publish, at least 300 pixels on each side.</p>
+            <img class="ev-preview" hidden alt="Your flyer preview">`
+            }
+            <label>${org ? 'What does your organization do?' : 'Your proposed description (340 characters)'}<textarea maxlength="340" name="summary" required rows="3"></textarea></label>
             <input type="text" name="fax" hidden tabindex="-1" autocomplete="off">
-            ${org ? terms : ''}
-            <label class="cm-agree"><input type="checkbox" name="agree" required>${org ? 'I’m authorized to apply and agree to the nonprofit terms for 12 monthly payments of $250. Billing starts after approval and card setup. Sponsorship does not buy news coverage.' : 'I have permission to submit these details for publication.'}</label>
+            ${org ? terms : `<p class="ev-policy">We may edit your description for clarity, accuracy and editorial standards. Promotions are labeled as paid. TikTok and independent news coverage are not included. <a href="/terms/#community-events" target="_blank" rel="noopener">Event terms ↗</a></p>`}
+            <label class="cm-agree"><input type="checkbox" name="agree" required>${org ? 'I’m authorized to apply and agree to the nonprofit terms for 12 monthly payments of $250. Billing starts after approval and card setup. Sponsorship does not buy news coverage.' : 'I have the rights to share this flyer and description. I agree to the one-time $250 promotion and the editing terms above.'}</label>
             <p role="alert"></p><button class="cm-button gold">Send for review →</button></form>`;
+        if (!org) {
+            const f = dialog.querySelector('form');
+            const { date, postDate, flyer } = f.elements;
+            date.oninput = () => {
+                postDate.disabled = !date.value || !date.validity.valid;
+                if (!postDate.disabled) postDate.max = shiftDay(date.value, -1);
+                if (postDate.disabled || !postDate.validity.valid) postDate.value = '';
+            };
+            flyer.onchange = async () => {
+                const file = flyer.files[0],
+                    preview = f.querySelector('.ev-preview');
+                preview.hidden = true;
+                preview.removeAttribute('src');
+                f.querySelector('[role=alert]').textContent = '';
+                if (!file) return;
+                try {
+                    const value = await encodeFlyer(file);
+                    if (flyer.files[0] !== file) return;
+                    preview.src = 'data:image/jpeg;base64,' + value;
+                    preview.hidden = false;
+                } catch (err) {
+                    if (flyer.files[0] === file) {
+                        flyer.value = '';
+                        f.querySelector('[role=alert]').textContent = err.message;
+                    }
+                }
+            };
+        }
         dialog.showModal();
+        dialog.scrollTop = 0;
         dialog.querySelector('.cm-close').onclick = () => dialog.close();
         dialog.querySelector('form').onsubmit = async (e) => {
             e.preventDefault();
@@ -253,9 +370,18 @@
             const b = Object.fromEntries(new FormData(form));
             e.submitter.disabled = true;
             try {
-                await request({ ...b, agree: true, kind, action: 'apply' });
+                if (!org) {
+                    b.terms = 'event-instagram-250-v1';
+                    b.flyer = await encodeFlyer(b.flyer);
+                }
+                await request({
+                    ...b,
+                    agree: true,
+                    kind,
+                    action: 'apply',
+                });
                 form.innerHTML =
-                    '<h2>Thanks for reaching out!</h2><p>We received your submission. Our team will review it before anything goes live.</p><button class="cm-button primary" type="button">Done</button>';
+                    '<h2>Thanks for reaching out!</h2><p>We received your submission. Our team will review it and confirm the date with you before payment.</p><button class="cm-button primary" type="button">Done</button>';
                 form.querySelector('button').onclick = () => dialog.close();
                 form.querySelector('button').focus();
             } catch (err) {
@@ -264,7 +390,7 @@
             }
         };
     }
-    function reviews({ rows, months, today, billingReady }) {
+    function reviews({ rows, months, today, billingReady, eventBillingReady }) {
         const reserved = rows.filter((x) => x.month && !['canceled', 'declined'].includes(x.status));
         section.innerHTML = `<h1>Community review</h1><p>Check the organization, links and permission to use media. Share payment links privately after approval.</p>
         ${
@@ -278,29 +404,43 @@
             <small>${x.kind} · ${esc(x.status)} ${x.hidden ? '· Hidden' : ''} ${x.month ? '· ' + month(x.month) : ''}</small>
             <h2>${esc(x.name)}</h2><p>${esc(x.email)} · ${org ? '$250 × 12' : esc(x.date + ' ' + x.time + ' PT · ' + x.place)}</p>
             ${x.renewalSent ? '<p>Renewal invitation sent</p>' : ''}
-            <p>${esc(x.summary)}</p>${outbound(x.website, 'Website')} ${outbound(x.donate, 'Donation page')}
+            ${
+                !org
+                    ? `<p><b>$250 once · Instagram ${esc(x.postDate)} PT</b></p>
+            ${
+                x.status !== 'declined'
+                    ? `<a class="cm-button" href="${endpoint}&amp;flyer=${esc(x.id)}" target="_blank" rel="noopener">Open flyer ↗</a>
+            <a class="cm-button" href="${endpoint}&amp;flyer=${esc(x.id)}" download="event-flyer.jpg">Download flyer</a>`
+                    : ''
+            }
+            <p>Organizer’s description</p><p>${esc(x.originalSummary)}</p>
+            ${!['declined', 'issuing'].includes(x.status) ? `<label>Publication copy<textarea name="summary" rows="4" maxlength="340">${esc(x.summary)}</textarea></label>${button('edit', 'Save description')}` : ''}
+            ${x.postedAt ? '<p>Instagram post completed</p>' : x.status === 'active' ? `<p>${today >= x.postDate ? 'Post due' : 'Scheduled date'} · ${esc(x.postDate)} PT. Post manually on Instagram and label it as paid.</p>${button('posted', 'Mark Instagram posted')}` : ''}`
+                    : `<p>${esc(x.summary)}</p>`
+            }${outbound(x.website, 'Website')} ${outbound(x.donate, 'Donation page')}
             ${
                 ['pending', 'approved'].includes(x.status)
                     ? `<div class="cm-actions">${org ? `<select aria-label="Spotlight month" name="month"><option value="">Select month</option>${months.map((m) => `<option value="${m}" ${x.month === m && !reserved.some((y) => y !== x && y.month === m) ? 'selected' : ''} ${reserved.some((y) => y !== x && y.month === m) ? 'disabled' : ''}>${month(m)}${reserved.some((y) => y !== x && y.month === m) ? ' · Reserved' : ''}</option>`).join('')}</select>` : ''}
-            ${button('approve', org ? 'Reserve month' : 'Publish event')}${button('decline', 'Decline')}</div>`
+            ${button('approve', org ? 'Reserve month' : 'Approve $250 promotion')}${button('decline', 'Decline')}</div>`
                     : ''
             }
             ${
                 org
                     ? `<details><summary>Spotlight media</summary><label>Photo URL<input name="photo" value="${esc(x.photo)}"></label><label>Video link<input name="video" value="${esc(x.video)}"></label><label>Upcoming event<select name="eventId"><option value="">None</option>${rows
                           .filter(
-                              (y) => y.kind === 'event' && y.status === 'active' && !y.hidden && y.date >= today,
+                              (y) =>
+                                  y.kind === 'event' && y.status === 'active' && !y.hidden && y.date >= today,
                           )
                           .map(
                               (y) =>
                                   `<option value="${esc(y.id)}" ${x.eventId === y.id ? 'selected' : ''}>${esc(y.name)} · ${y.date}</option>`,
                           )
                           .join('')}</select></label>${button('media', 'Save media')}</details>`
-                    : `<details><summary>Event photo</summary><label>Approved photo URL<input type="url" name="photo" value="${esc(x.photo)}"></label>${button('media', 'Save photo')}</details>`
+                    : ''
             }
-            ${['approved', 'issuing'].includes(x.status) ? (billingReady ? button('checkout', x.status === 'issuing' ? 'Retry private link' : 'Create private payment link') : '<p>Month reserved. Payment links are disabled until Stripe is ready.</p>') : ''}
+            ${['approved', 'issuing'].includes(x.status) ? ((org ? billingReady : eventBillingReady) ? button('checkout', x.status === 'issuing' ? 'Retry private link' : 'Create private payment link') : '<p>Payment links are disabled until Stripe is ready.</p>') : ''}
             ${x.url ? `<label>Private link<input readonly value="${esc(x.url)}"></label>` : ''}
-            ${org && ['waiting', 'active', 'scheduled', 'unpaid'].includes(x.status) ? button('sync', 'Check payment') : ''}
+            ${['waiting', 'active', 'scheduled', 'unpaid'].includes(x.status) ? button('sync', 'Check payment') : ''}
             ${x.status === 'active' ? button('visibility', x.hidden ? 'Show listing' : 'Hide listing') : ''}
             <p role="alert"></p></article>`;
                 })
@@ -339,7 +479,9 @@
         nav.querySelectorAll('a').forEach((a, i) =>
             a.setAttribute('aria-current', (active ? tabs[i] === key : i === 0) ? 'page' : 'false'),
         );
-        document.title = active ? (labels[tabs.indexOf(key)] || 'Community review') + ' | Cerney Selects' : title;
+        document.title = active
+            ? (labels[tabs.indexOf(key)] || 'Community review') + ' | Cerney Selects'
+            : title;
         if (!active) {
             if (key === 'businesses') window.scrollTo(0, 0);
             return;
@@ -347,7 +489,9 @@
         window.scrollTo(0, 0);
         try {
             if (key === 'community-review') {
-                const queue = await request({ action: 'list' });
+                const queue = await request({
+                    action: 'list',
+                });
                 if (current === version) reviews(queue);
             } else {
                 const latest = current > 1 ? await request() : data;
@@ -371,7 +515,9 @@
         if (m) {
             nonprofits(data.partners.find((p) => p.month === m));
             const card = section.querySelector('.cm-feature');
-            card.focus({ preventScroll: true });
+            card.focus({
+                preventScroll: true,
+            });
             card.scrollIntoView({
                 behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                 block: 'center',
@@ -379,7 +525,11 @@
         }
         if (action) {
             const row = button.closest('article');
-            const payload = { action, id: row.dataset.id, revision: Number(row.dataset.revision) };
+            const payload = {
+                action,
+                id: row.dataset.id,
+                revision: Number(row.dataset.revision),
+            };
             for (const el of row.querySelectorAll('[name]')) payload[el.name] = el.value;
             if (action === 'visibility') payload.hidden = button.textContent === 'Hide listing';
             if (action === 'approve' && row.querySelector('[name=month]') && !payload.month) {
@@ -389,7 +539,7 @@
             }
             const when = action === 'approve' && payload.month ? ' in ' + month(payload.month) : '';
             if (
-                ['decline', 'checkout', 'approve'].includes(action) &&
+                ['decline', 'checkout', 'approve', 'posted'].includes(action) &&
                 !confirm(button.textContent + ' for ' + row.querySelector('h2').textContent + when + '?')
             )
                 return;

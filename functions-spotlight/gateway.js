@@ -16,12 +16,13 @@ function createGateway({ getSecret, makeModeration, makeMemberExtras, makeCommun
         response.set('Cache-Control', 'private, no-store');
         response.set('X-Content-Type-Options', 'nosniff');
         if (request.method !== 'POST') return response.status(405).json({ error: 'POST required.' });
-        if (!Buffer.isBuffer(request.rawBody) || request.rawBody.length > 32768) return response.status(413).json({ error: 'Request is too large.' });
+        if (!Buffer.isBuffer(request.rawBody) || request.rawBody.length > (request.headers['x-community-flyer']==='1'?2220000:32768)) return response.status(413).json({ error: 'Request is too large.' });
         if (!String(request.headers?.['content-type'] || '').toLowerCase().startsWith('application/json')) return response.status(415).json({ error: 'JSON required.' });
         if (!gatewayAuthenticated(request, getSecret(), now())) return response.status(403).json({ error: 'Forbidden.' });
         let body;
         try { body = JSON.parse(request.rawBody.toString('utf8')); }
         catch { return response.status(400).json({ error: 'Invalid JSON.' }); }
+        if (request.rawBody.length>32768 && !(body?.op==='community' && body.action==='apply' && body.kind==='event'))return response.status(413).json({error:'Request is too large.'});
         if (!body || Array.isArray(body) || !['community', 'ingest', 'review', 'decide', 'retry', 'member-status', 'member-request', 'member-review', 'member-quote', 'member-checkout', 'member-cancel', 'member-orders', 'member-reconcile', 'member-entitlement'].includes(body.op)) return response.status(400).json({ error: 'Unknown moderation operation.' });
         if (body.op === 'community') {
             if (!makeCommunity) return response.status(404).json({error:'Unavailable.'});

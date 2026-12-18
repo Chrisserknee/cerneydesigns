@@ -82,7 +82,7 @@ function communityService(){
     const {stripeBilling}=require('./community-billing');
     const {FROM,OWNER}=require('./_shared/emails');
     const stripe=new (require('stripe-community'))(liveStripe.value(),{apiVersion:'2026-11-18.endive',timeout:10000});
-    const {goodInvoice}=require('./_shared/member-billing-provider').createBillingProvider({settings:liveSettings(),stripe});
+    const {goodInvoice,goodIntent}=require('./_shared/member-billing-provider').createBillingProvider({settings:liveSettings(),stripe});
     async function mail(to,key,subject,text){
         if(!liveEmail.value())throw new Error('Notifications disabled');
         const res=await fetch('https://api.resend.com/emails',{method:'POST',
@@ -90,12 +90,18 @@ function communityService(){
             body:JSON.stringify({from:FROM,to:[to],subject,text}),signal:AbortSignal.timeout(8000)});
         if(!res.ok)throw new Error('Community notification failed');
     }
+    const {flyerStore,eventBilling}=require('./event-promotion');
     return service({
+        flyers:flyerStore(getStorage().bucket('tip-line-8c2d7.firebasestorage.app')),
+        eventBilling:eventBilling(stripe,true,goodIntent),
+        remind: (row,due)=>mail(OWNER,(due?'post-due-':'post-planned-')+row.id,
+            (due?'Instagram post due • ':'Paid event • ')+row.name,
+            'One paid Instagram post on '+row.postDate+' Pacific. Event date '+row.date+'.\nDownload the organizer’s flyer, review the caption and mark the post complete at https://cerneyselects.com/#community-review'),
         store:bucketStore(getStorage().bucket('tip-line-8c2d7.firebasestorage.app')),
         allowCheckout:nonprofitCheckout.value(),
         billing:nonprofitPrice ? stripeBilling(stripe,nonprofitPrice,true,goodInvoice) : null,
         notify: row=>mail(OWNER,'review-'+row.id,'Cerney Selects '+row.kind+' awaiting review',
-            row.name+'\nReview this submission at https://cerneyselects.com/#community-review'),
+            row.name+(row.kind==='event'?'\nRequested Instagram post: '+row.postDate+' PT. Event: '+row.date+' PT. One-time $250.':'')+'\nReview this submission at https://cerneyselects.com/#community-review'),
         inviteRenewal: row=>mail(row.email,'renewal-'+row.id,'Would you like to renew your Cerney Selects partnership?',
             'Hi '+row.name+' team,\n\nThank you for spending the year with us! Your 12 monthly payments are complete. Your partnership has ended and will not renew automatically. We’d love to welcome you back. To apply for another year at $250 per month ($3,000 total), please submit a new application at https://cerneyselects.com/#nonprofits. We’ll confirm availability before any new payment.\n\nCerney Media Team')
     });

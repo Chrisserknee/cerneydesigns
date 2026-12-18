@@ -15,7 +15,7 @@ The public forms are on Cerney Selects. Keep local fixtures outside this reposit
 - Sign in at /admin/spotlight/ and choose Review nonprofits and events. The owner also receives a review notification. Check the organization, the representative's authority, direct donation destination, photo rights and website. Identify sponsored content and keep news decisions separate.
 - Leave requests pending until ready. Assign one month per partner on the rolling Pacific calendar. Confirm it with the organization before sending a link. The month is locked on approval. Declining an unbilled application releases it.
 - Create a private Stripe link and share it directly with the approved contact. This is a manual step. Do not share the review page or a screenshot of it. Card setup authorizes the schedule. Publication waits for a verified first payment. Check payment can refresh an individual record between scheduled runs.
-- Add an HTTPS photo, video link and an approved upcoming event in Spotlight media. The site uses the coastal illustration until a photo is supplied. Events are unbilled, reviewed separately and disappear after their local date. Hiding a listing does not change its billing.
+- Add an HTTPS photo, video link and an approved upcoming event in Spotlight media. The site uses the coastal illustration until a photo is supplied. Each event is reviewed separately and expires after its local date. Hiding a listing does not change its billing.
 - The schedule starts after card setup and ends after one year. Review late or failed collections in Stripe. Only a completed schedule with 12 verified installments triggers a renewal invitation. A review status requires manual investigation. Never create a second schedule to fix an existing one.
 - The public data excludes applicant email, checkout URLs, review history and Stripe identifiers. No donations are processed by Cerney Selects.
 
@@ -34,7 +34,7 @@ The nonprofit header uses [Point Lobos by Y S](https://unsplash.com/photos/6Q0BZ
 
 ## Community Events
 
-The [string lights photograph by Blake Wisz](https://unsplash.com/photos/a0Kow0P_Mq4) provides the events header and fallback art. The public event form does not accept arbitrary images. Add a rights-cleared HTTPS photo under Event photo in review. Upcoming dates sort automatically with the first event in the lead card. Calendar downloads contain the submitted Pacific start time. No end time is inferred. The cookie competition and other examples live only in the private preview.
+The [string lights photograph by Blake Wisz](https://unsplash.com/photos/a0Kow0P_Mq4) provides the events header and fallback art. Each event requires an organizer-supplied flyer, description and pre-event Instagram date. Review the artwork, rights and date. Edit the copy as needed before approval. Generate a private one-time $250 Checkout link and send it to the approved contact. Only a verified payment enables publication. The owner receives a scheduling notice and a reminder when the post is due. Post the supplied flyer manually once on Instagram with a paid disclosure and mark the post complete in the queue. No TikTok or flyer production is included. Upcoming dates sort automatically with the first event in the lead card. Calendar downloads contain the submitted Pacific start time. No end time is inferred. The cookie competition and other examples live only in the private preview.
 
 ## December 16 release checks
 

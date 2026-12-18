@@ -1,11 +1,18 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
+const { EVENT_TERMS, validPost, cutoff, visible } = require('./event-promotion');
 const TERMS = 'nonprofit-12x250-v1';
-const localDate = (time) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' }).format(time);
+const localDate = (time) =>
+    new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/Los_Angeles',
+    }).format(time);
 function months(now) {
     const [year, month] = localDate(now).split('-').map(Number);
-    return Array.from({ length: 12 }, (_, i) =>
-        new Date(Date.UTC(year, month - 1 + i, 1)).toISOString().slice(0, 7),
+    return Array.from(
+        {
+            length: 12,
+        },
+        (_, i) => new Date(Date.UTC(year, month - 1 + i, 1)).toISOString().slice(0, 7),
     );
 }
 // Leave time for a 24-hour Checkout session and a reconciliation pass.
@@ -14,7 +21,11 @@ function requestMonths(now) {
     return months(now).filter((m) => m >= earliest);
 }
 function requireThat(value, message, status = 400) {
-    if (!value) throw Object.assign(new Error(message), { publicMessage: message, status });
+    if (!value)
+        throw Object.assign(new Error(message), {
+            publicMessage: message,
+            status,
+        });
 }
 function clean(value, max, optional = false) {
     const s = typeof value === 'string' ? value.trim() : '';
@@ -64,6 +75,18 @@ function submission(b, now) {
         x.time = clean(b.time, 5);
         requireThat(/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time), 'Check the start time.');
         x.place = clean(b.place, 145);
+        requireThat(b.terms === EVENT_TERMS, 'Please refresh and review the new $250 event promotion terms.');
+        requireThat(
+            validPost(b.postDate, x.date, now),
+            'Choose an Instagram date after today and before the event.',
+        );
+        x.postDate = b.postDate;
+        x.terms = EVENT_TERMS;
+        x.originalSummary = x.summary;
+        requireThat(
+            typeof b.flyer === 'string' && b.flyer.length > 0 && b.flyer.length <= 2200000,
+            'Attach your event flyer.',
+        );
     } else {
         x.donate = link(b.donate, true);
         x.terms = TERMS;
@@ -79,15 +102,14 @@ function reserved(x) {
     );
 }
 function eventsForPartner(rows, x, now) {
-    const e = rows.find(
-        (y) =>
-            y.id === x.eventId &&
-            y.kind === 'event' &&
-            !y.hidden &&
-            y.status === 'active' &&
-            y.date >= localDate(now),
-    );
-    return e ? { name: e.name, date: e.date, website: e.website } : undefined;
+    const e = rows.find((y) => y.id === x.eventId && visible(y, now));
+    return e
+        ? {
+              name: e.name,
+              date: e.date,
+              website: e.website,
+          }
+        : undefined;
 }
 function published(rows, now) {
     const events = [],
@@ -96,7 +118,7 @@ function published(rows, now) {
         if (x.hidden || x.status !== 'active') continue;
         const { name, website, summary } = x;
         if (x.kind === 'event') {
-            if (x.reviewed && x.date >= localDate(now))
+            if (visible(x, now))
                 events.push({
                     name,
                     website,
@@ -104,7 +126,8 @@ function published(rows, now) {
                     date: x.date,
                     time: x.time,
                     place: x.place,
-                    photo: x.photo,
+                    photo: '/api/spotlight?handler=community&flyer=' + x.id,
+                    sponsored: true,
                 });
         } else if (
             x.kind === 'nonprofit' &&
@@ -143,12 +166,22 @@ function bucketStore(bucket) {
     async function snapshot() {
         try {
             const [metadata] = await file.getMetadata();
-            const [bytes] = await bucket.file(name, { generation: metadata.generation }).download();
-            return { rows: JSON.parse(bytes.toString()), generation: metadata.generation };
+            const [bytes] = await bucket
+                .file(name, {
+                    generation: metadata.generation,
+                })
+                .download();
+            return {
+                rows: JSON.parse(bytes.toString()),
+                generation: metadata.generation,
+            };
         } catch (e) {
             if (Number(e.code) !== 404) throw e;
             if ((await file.exists())[0]) return snapshot();
-            return { rows: [], generation: 0 };
+            return {
+                rows: [],
+                generation: 0,
+            };
         }
     }
     return {
@@ -160,8 +193,13 @@ function bucketStore(bucket) {
                 try {
                     await file.save(JSON.stringify(rows), {
                         resumable: false,
-                        metadata: { cacheControl: 'private, no-store', contentType: 'application/json' },
-                        preconditionOpts: { ifGenerationMatch: generation },
+                        metadata: {
+                            cacheControl: 'private, no-store',
+                            contentType: 'application/json',
+                        },
+                        preconditionOpts: {
+                            ifGenerationMatch: generation,
+                        },
                     });
                     return result;
                 } catch (e) {
@@ -172,26 +210,55 @@ function bucketStore(bucket) {
         },
     };
 }
-function service({ store, billing, notify, inviteRenewal, clock = Date.now, allowCheckout = true }) {
+function service({
+    store,
+    billing,
+    eventBilling,
+    flyers,
+    remind,
+    notify,
+    inviteRenewal,
+    clock = Date.now,
+    allowCheckout = true,
+}) {
     async function update(x, changes) {
         return store.write((rows) => {
             const row = rows.find((y) => y.id === x.id);
-            requireThat(row && row.revision === x.revision, 'Request changed. Reload before continuing.', 409);
-            Object.assign(row, changes, { revision: x.revision + 1 });
+            requireThat(
+                row && row.revision === x.revision,
+                'Request changed. Reload before continuing.',
+                409,
+            );
+            Object.assign(row, changes, {
+                revision: x.revision + 1,
+            });
             return row;
         });
     }
     async function handle(b) {
         const now = clock();
         if (b.action === 'stripe-event') {
-            const row = (await store.read()).find((x) => x.kind === 'nonprofit' && x.id === b.id);
+            const row = (await store.read()).find((x) => x.id === b.id);
             if (row && row.customer && row.customer === b.customer) await sync(row);
-            return { ok: true };
+            return {
+                ok: true,
+            };
+        }
+        if (b.action === 'flyer') {
+            const row = (await store.read()).find((x) => x.id === b.id && x.terms === EVENT_TERMS);
+            requireThat(
+                row && (visible(row, now) || (b.owner === true && row.status !== 'declined')),
+                'Flyer unavailable.',
+            );
+            return {
+                bytes: await flyers.read(row.id),
+                public: !!visible(row, now),
+            };
         }
         if (b.action === 'read') return published(await store.read(), now);
         if (b.action === 'apply') {
             const x = submission(b, now);
-            await store.write((rows) => {
+            const validate = (rows) => {
                 requireThat(
                     !rows.some(
                         (y) =>
@@ -222,10 +289,24 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
                     );
                     x.source = b.source;
                 }
-                rows.push(x);
-            });
+            };
+            if (x.kind === 'event') {
+                validate(await store.read());
+                await flyers.save(x.id, b.flyer);
+            }
+            try {
+                await store.write((rows) => {
+                    validate(rows);
+                    rows.push(x);
+                });
+            } catch (err) {
+                if (x.kind === 'event' && err.status === 409) await flyers.remove(x.id);
+                throw err;
+            }
             await alert(x);
-            return { received: true };
+            return {
+                received: true,
+            };
         }
         if (b.action === 'list')
             return {
@@ -233,23 +314,37 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
                 months: requestMonths(now),
                 today: localDate(now),
                 billingReady: !!billing && allowCheckout,
+                eventBillingReady: !!eventBilling,
             };
         if (b.action === 'checkout' || b.action === 'sync') {
             let x = (await store.read()).find((y) => y.id === b.id);
-            requireThat(x?.kind === 'nonprofit' && x.revision === b.revision, 'Refresh the queue.', 409);
+            requireThat(x && x.revision === b.revision, 'Refresh the queue.', 409);
+            const event = x.kind === 'event';
+            const adapter = event ? eventBilling : billing;
+            const open = () =>
+                event
+                    ? x.terms === EVENT_TERMS && cutoff(x.postDate) > now + 35 * 60000
+                    : requestMonths(now).includes(x.month);
             if (b.action === 'checkout') {
-                requireThat(billing && allowCheckout, 'Payment links are currently disabled.', 409);
-                // Take the reservation lock before calling Stripe. Retries use the same revision.
-                if (x.status === 'approved' && requestMonths(now).includes(x.month))
-                    x = await update(x, { status: 'issuing', issuingSince: now });
                 requireThat(
-                    x.status === 'issuing' &&
-                        now - x.issuingSince < 23 * 3600000 &&
-                        requestMonths(now).includes(x.month),
-                    'Confirm a spotlight month with at least 26 hours left for checkout.',
+                    adapter && (event || allowCheckout),
+                    'Payment links are currently disabled.',
                     409,
                 );
-                const session = await billing.invite(x);
+                // Take the reservation lock before calling Stripe. Retries use the same revision.
+                if (x.status === 'approved' && open())
+                    x = await update(x, {
+                        status: 'issuing',
+                        issuingSince: now,
+                    });
+                requireThat(
+                    x.status === 'issuing' && now - x.issuingSince < 23 * 3600000 && open(),
+                    event
+                        ? 'Confirm a future Instagram date before checkout.'
+                        : 'Confirm a spotlight month with at least 26 hours left for checkout.',
+                    409,
+                );
+                const session = await adapter.invite(x);
                 await update(x, {
                     status: 'waiting',
                     session: session.id,
@@ -257,19 +352,28 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
                     url: session.url,
                 });
             } else await sync(x);
-            return { ok: true };
+            return {
+                ok: true,
+            };
         }
-        return store.write((rows) => {
+        const result = await store.write((rows) => {
             const x = rows.find((y) => y.id === b.id);
             requireThat(x && x.revision === b.revision, 'Refresh the queue.', 409);
             if (b.action === 'approve' || b.action === 'decline') {
                 requireThat(x.status === 'pending' || x.status === 'approved', 'Already processed.', 409);
                 if (b.action === 'decline') x.status = 'declined';
                 else if (x.kind === 'event') {
-                    requireThat(x.date >= localDate(now), 'This event has passed.');
-                    x.status = 'active';
+                    requireThat(
+                        x.terms === EVENT_TERMS && validPost(x.postDate, x.date, now),
+                        'The requested post date has passed. Contact the organizer before resubmission.',
+                    );
+                    if (b.summary !== undefined) x.summary = clean(b.summary.replace(/[\r\n]+/g, ' '), 340);
+                    x.status = 'approved';
                 } else {
-                    requireThat(requestMonths(now).includes(b.month), 'Choose a month in the next 12 months.');
+                    requireThat(
+                        requestMonths(now).includes(b.month),
+                        'Choose a month in the next 12 months.',
+                    );
                     requireThat(
                         !rows.some((y) => y !== x && reserved(y) && y.month === b.month),
                         'That month is reserved. Choose another.',
@@ -283,18 +387,42 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
                 requireThat(x.status === 'active', 'Listing is not active.', 409);
                 requireThat(typeof b.hidden === 'boolean', 'Choose a visibility setting.');
                 x.hidden = b.hidden;
-            } else if (b.action === 'media' && x.kind === 'event') {
-                x.photo = link(b.photo, true);
+            } else if (x.kind === 'event' && b.action === 'edit') {
+                requireThat(
+                    !['declined', 'issuing'].includes(x.status),
+                    'This request cannot be edited.',
+                    409,
+                );
+                x.summary = clean(
+                    typeof b.summary === 'string' ? b.summary.replace(/[\r\n]+/g, ' ') : '',
+                    340,
+                );
+            } else if (x.kind === 'event' && b.action === 'posted') {
+                requireThat(
+                    x.status === 'active' && x.paid && !x.postedAt,
+                    'Only paid events can be marked posted.',
+                    409,
+                );
+                x.postedAt = now;
             } else if (b.action === 'media' && x.kind === 'nonprofit') {
                 requireThat(x.status !== 'issuing', 'Finish creating the payment link first.', 409);
                 x.video = link(b.video, true);
                 x.photo = link(b.photo, true);
                 x.eventId = clean(b.eventId, 40, true);
-                requireThat(!x.eventId || eventsForPartner(rows, x, now), 'Choose a published upcoming event.');
+                requireThat(
+                    !x.eventId || eventsForPartner(rows, x, now),
+                    'Choose a published upcoming event.',
+                );
             } else requireThat(false, 'Unknown action.');
             x.revision++;
-            return { ok: true };
+            return {
+                discardFlyer: x.kind === 'event' && b.action === 'decline',
+            };
         });
+        if (result.discardFlyer) await flyers.remove(b.id);
+        return {
+            ok: true,
+        };
     }
     async function alert(x) {
         if (!notify) return;
@@ -309,6 +437,22 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
     }
     async function sync(x) {
         if (!['waiting', 'scheduled', 'active', 'unpaid'].includes(x.status)) return;
+        if (x.kind === 'event') {
+            if (!eventBilling || (x.status === 'active' && x.date < localDate(clock()))) return;
+            const patch = await eventBilling.check(x, clock());
+            let row = patch ? await update(x, patch) : x;
+            if (remind && row.status === 'active' && row.paid && !row.postedAt) {
+                const due = localDate(clock()) >= row.postDate;
+                const key = due ? 'dueSent' : 'scheduledSent';
+                if (!row[key]) {
+                    await remind(row, due);
+                    await update(row, {
+                        [key]: clock(),
+                    });
+                }
+            }
+            return;
+        }
         const patch = await billing.check(x, clock());
         const row = patch ? await update(x, patch) : x;
         await renewal(row);
@@ -316,13 +460,15 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
     async function renewal(x) {
         if (x.status !== 'completed' || x.renewalSent || !inviteRenewal || x.paidInstallments !== 12) return;
         await inviteRenewal(x);
-        await update(x, { renewalSent: clock() });
+        await update(x, {
+            renewalSent: clock(),
+        });
     }
     async function reconcile() {
         let failed = false;
         for (const x of await store.read()) {
             if (!x.alerted && x.status === 'pending') await alert(x);
-            if (x.kind === 'nonprofit')
+            if (x.kind === 'nonprofit' || x.terms === EVENT_TERMS)
                 try {
                     if (x.status === 'completed') await renewal(x);
                     else await sync(x);
@@ -332,6 +478,9 @@ function service({ store, billing, notify, inviteRenewal, clock = Date.now, allo
         }
         if (failed) throw new Error('Community billing reconciliation needs review.');
     }
-    return { handle, reconcile };
+    return {
+        handle,
+        reconcile,
+    };
 }
 module.exports = { service, bucketStore, months, published, TERMS };

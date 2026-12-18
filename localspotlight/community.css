@@ -1601,3 +1601,39 @@ body.category-showcase.cm-evening {
 .cm-welcome svg {color:#216495; width:36px; height:36px}
 .cm-welcome h2 {font-size:clamp(21px,3vw,30px); letter-spacing:-.035em; margin:10px auto 6px}
 .cm .cm-welcome p {color:#405970; margin:0 auto; max-width:410px; line-height:1.5}
+
+/* The event listing and Instagram post are sold together, once per event. */
+.ev-offer {
+    display: grid;
+    grid-template-columns: minmax(150px,1fr) 2.4fr;
+    gap: 24px;
+    margin-top: 24px;
+    padding: clamp(18px,3vw,32px);
+    background: linear-gradient(112deg,#24354c,#14253a);
+    border: 1px solid #536478;
+    border-radius: 20px;
+}
+.ev-offer small { color: #ffb299; }
+.cm .ev-offer h2 { font-size:36px; }
+.ev-offer h2 span { color:#c7d8ea;font-size:16px;letter-spacing:0;font-weight:500; }
+.cm .ev-offer .cm-button { margin:16px 0 0; }
+.cm .ev-offer p { font-size:14px; }
+.cm-dialog .ev-hint,.cm-dialog .ev-policy { font-size:13px; margin:4px 0 13px; }
+.cm-dialog .ev-policy { background:#0d2233; border-radius:10px; padding:12px; }
+.ev-preview { max-height:240px;max-width:100%;margin:12px auto; }
+.ev-preview:not([hidden]) { display:block; }
+.cm input[type=file] { max-width:100%; font-size:13px; }
+.cm input[type=file]::file-selector-button { background:#c4def3;color:#11263f;border:none;border-radius:6px;padding:8px 10px;font:inherit;font-weight:650; }
+.ev-art.ev-flyer { background:#0b1829; }
+.ev-art.ev-flyer img { object-fit:contain;transform:none; }
+.ev-art.ev-flyer time { display:none; }
+.ev-links { flex-wrap:wrap; }
+.cm .ev-receipt { padding:12px; }
+@media(max-width:650px) {
+    .ev-offer { grid-template-columns:1fr;gap:12px; }
+    .cm .ev-offer small { margin-bottom:4px; }
+    .cm .ev-offer h2 { font-size:28px; }
+    .cm .ev-offer h3 { font-size:17px; }
+    .cm .ev-offer .cm-button { width:100%; }
+    .ev-empty { padding:24px 18px; }
+}
