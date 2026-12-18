@@ -277,6 +277,7 @@
 }
 .cm-dialog {
     position: fixed;
+    color-scheme: dark;
     margin: auto;
     inset: 0;
     width: min(490px, 94vw);
@@ -510,7 +511,7 @@ body.category-showcase.cm-coastal {
 .cm-coastal .cm-nav a[aria-current='page'] svg {
     color: #ffdb77;
 }
-.cm-coastal .cm {
+.cm-coastal section.cm {
     color: #112e49;
 }
 .cm-hero {
@@ -810,30 +811,30 @@ body.category-showcase.cm-coastal {
     font-size: 13px;
     margin-top: 4px;
 }
-.cm-coastal .cm-terms {
+.cm-coastal section.cm .cm-terms {
     border-color: #bdcedb;
 }
-.cm-coastal .cm-terms summary {
+.cm-coastal section.cm .cm-terms summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
-.cm-coastal .cm-terms summary::after {
+.cm-coastal section.cm .cm-terms summary::after {
     content: '+';
     font-size: 20px;
     color: #23567d;
 }
-.cm-coastal .cm-terms[open] summary::after {
+.cm-coastal section.cm .cm-terms[open] summary::after {
     content: '−';
 }
-.cm-coastal .cm-terms summary::-webkit-details-marker {
+.cm-coastal section.cm .cm-terms summary::-webkit-details-marker {
     display: none;
 }
 .cm-coastal .cm-art img[hidden],
 .cm-thumbnail img[hidden] {
     display: none;
 }
-.cm-coastal .cm-terms p,
+.cm-coastal section.cm .cm-terms p,
 .cm-coastal p.cm-fine {
     color: #435d71;
 }
