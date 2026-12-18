@@ -37,6 +37,8 @@ function stripeBilling(stripe, price, live, goodInvoice) {
         const session = await stripe.checkout.sessions.create(
             {
                 mode: 'setup',
+                // Only accept reusable cards for the 12 off-session installments.
+                allowed_payment_method_types: ['card'],
                 customer: customer.id,
                 currency: 'usd',
                 integration_identifier:

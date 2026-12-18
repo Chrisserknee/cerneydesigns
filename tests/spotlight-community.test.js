@@ -249,6 +249,7 @@ test('dedicated price, card setup, 12 monthly installments and end behavior', as
     price.unit_amount = 25000;
     await billing.invite(x);
     assert.equal(calls[0].mode, 'setup');
+    assert.deepEqual(calls[0].allowed_payment_method_types, ['card']);
     assert.match(calls[0].custom_text.submit.message, /3,000/);
     session.status = 'expired';
     assert.equal((await billing.check(x, start)).status, 'approved');

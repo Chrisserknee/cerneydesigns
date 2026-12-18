@@ -1,6 +1,13 @@
 # Cerney Selects community program
 
-Private build. No production registrations, listings, emails or billing changes are needed for local testing. Keep the local fixtures outside this repository.
+The public forms are on Cerney Selects. Keep local fixtures outside this repository. Local testing does not require production registrations, listings, emails or billing changes.
+
+## December 17 production release
+
+- Use https://cerneyselects.com/#nonprofits and https://cerneyselects.com/#events for applications. Both opened empty. The business directory is the default. Keep SELECTS_COMMUNITY enabled in Vercel production and in the Cerney Selects Firebase configuration.
+- The owner queue controls month reservations and private card setup. SELECTS_NONPROFIT_CHECKOUT in Firebase controls creation of new links. Turning it off does not end schedules or invalidate existing setup links. Keep the existing Cerney Selects price and email settings when deploying. Deploy the moderation API and syncSelectsCommunity selectively to avoid changing the tracker.
+- Verified the live form layouts, validation, access checks, private signed gateway and dedicated Stripe price. Tested a real hosted card setup in the Stripe sandbox. The sandbox used an inline monthly price because its key could not create a permanent catalog entry. Its first invoice was finalized for testing. Verified visibility only after payment, duplicate status checks, cancellation and removal. See December 16 for the full-year clock test.
+- For the first real partner, check the review notification, private link, card setup, scheduled end date, first invoice and visibility. Live checkout and email delivery were not tested with a real applicant. No test partners or events were published.
 
 ## Operating the program
 
